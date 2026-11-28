@@ -2,6 +2,8 @@
 
 # Factorio Discord Rich Presence
 
+[![Mod downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmods.factorio.com%2Fapi%2Fmods%2Fdiscord-rich-presence&query=%24.downloads_count&color=orange&label=mod%20downloads)](https://mods.factorio.com/mod/discord-rich-presence)
+
 Shows what you're playing in Factorio on your Discord profile: the save, the planet,
 the research in progress, how many technologies you have, and how long you've played.
 
