@@ -218,6 +218,8 @@ pub fn location_label(state: &GameState) -> Option<String> {
         }
         // Progress and "paused" share one pair of brackets: "(62%, paused)".
         let mut notes = Vec::new();
+        // Only while travelling: a platform in orbit with no schedule is
+        // "paused" to the game, which reads oddly on the card.
         if platform.location.is_none() {
             if let Some(progress) = platform.progress {
                 notes.push(format!(
@@ -225,9 +227,9 @@ pub fn location_label(state: &GameState) -> Option<String> {
                     (progress.clamp(0.0, 1.0) * 100.0).round() as u32
                 ));
             }
-        }
-        if platform.state.as_deref() == Some("paused") {
-            notes.push("paused".to_string());
+            if platform.state.as_deref() == Some("paused") {
+                notes.push("paused".to_string());
+            }
         }
         if !notes.is_empty() {
             label.push_str(&format!(" ({})", notes.join(", ")));
@@ -733,7 +735,8 @@ mod tests {
     }
 
     #[test]
-    fn a_paused_platform_says_so() {
+    fn a_paused_platform_in_orbit_just_orbits() {
+        // A new platform with no schedule is "paused" to the game: not worth saying.
         let state = on_platform(Platform {
             name: Some("Rocket Express".into()),
             state: Some("paused".into()),
@@ -742,7 +745,7 @@ mod tests {
         });
         assert_eq!(
             location_label(&state).as_deref(),
-            Some("🚀 Rocket Express · orbiting Gleba (paused)")
+            Some("🚀 Rocket Express · orbiting Gleba")
         );
     }
 
