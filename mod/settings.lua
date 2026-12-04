@@ -33,6 +33,7 @@ data:extend({
   -- Line 1: game identity.
   toggle("drp-show-save", "ba", true),
   toggle("drp-show-planet", "bb", true),
+  toggle("drp-show-platform-name", "bba", true),
   toggle("drp-show-overhaul", "bc", false),
 
   -- Line 2: what you're doing.

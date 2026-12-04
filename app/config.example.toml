@@ -14,8 +14,15 @@ application_id = ""
 # saves y factorio-current.log). Vacío = detección automática.
 factorio_data_dir = ""
 
-# Clave del asset de Rich Presence. Vacío = sin imagen.
+# Clave del asset de Rich Presence. Se usa donde no hay dibujo propio (planetas
+# de mods...). Vacío = tarjeta sin ninguna imagen.
 large_image = "factorio"
+
+# Dibujo del planeta o de la plataforma espacial, y un icono pequeño de AFK o
+# multijugador. Las imágenes se cargan desde GitHub (este repositorio).
+card_images = true
+# De dónde se sirven esas imágenes. Vacío = este repositorio en GitHub.
+images_base_url = ""
 
 # Una vez al día pregunta a GitHub si hay una versión nueva de la aplicación y
 # lo avisa en el menú de la bandeja. No envía nada sobre ti ni tu partida.

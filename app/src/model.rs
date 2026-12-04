@@ -84,13 +84,35 @@ impl GameState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Surface {
     pub name: String,
     /// `planet`, `platform`, or `other`.
     pub kind: String,
     /// Only present when `kind == "planet"`.
     pub planet: Option<String>,
+    /// Only present when `kind == "platform"` (mod 0.6.1+).
+    #[serde(default)]
+    pub platform: Option<Platform>,
+}
+
+/// A space platform: where it is, or where it's heading. Locations are
+/// prototype names (`nauvis`, `solar-system-edge`...).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Platform {
+    /// Written by the player, so it can carry accents and rich-text tags.
+    #[serde(deserialize_with = "deserialize_repaired")]
+    pub name: Option<String>,
+    /// `defines.space_platform_state` name, e.g. `on_the_path`, `paused`.
+    pub state: Option<String>,
+    /// Where it's stopped. Absent while travelling.
+    pub location: Option<String>,
+    /// While travelling: where it comes from and goes to.
+    pub origin: Option<String>,
+    pub destination: Option<String>,
+    /// While travelling, 0..1 from `origin` to `destination`.
+    pub progress: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -136,6 +158,8 @@ impl Research {
 pub struct Display {
     pub save: bool,
     pub planet: bool,
+    /// The platform's name when on one. Missing in mods older than 0.6.1.
+    pub platform_name: bool,
     pub overhaul: bool,
     pub research: bool,
     pub tech_count: bool,
@@ -161,6 +185,7 @@ impl Default for Display {
         Self {
             save: true,
             planet: true,
+            platform_name: true,
             overhaul: false,
             research: true,
             tech_count: true,
