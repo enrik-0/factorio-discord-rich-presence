@@ -4,7 +4,7 @@
 //! around for comparing against the next one. `ActivitySpec` owns its data, implements
 //! `PartialEq`, and converts to `Activity` right before sending.
 
-use discord_rich_presence::activity::{Activity, Assets, Party, Timestamps};
+use discord_rich_presence::activity::{Activity, Assets, Button, Party, Timestamps};
 
 /// Discord truncates long texts; we trim it ourselves to control where it gets cut.
 #[allow(dead_code, reason = "consumed by the template renderer in phase 3")]
@@ -30,6 +30,8 @@ pub struct ActivitySpec {
     pub start_timestamp: Option<i64>,
     /// (current, max) players in the game.
     pub party: Option<(i32, i32)>,
+    /// Link buttons under the card, as (label, url). Discord allows two.
+    pub buttons: Vec<(String, String)>,
 }
 
 impl ActivitySpec {
@@ -45,6 +47,7 @@ impl ActivitySpec {
             || self.small_image != previous.small_image
             || self.small_text != previous.small_text
             || self.party != previous.party
+            || self.buttons != previous.buttons
         {
             return true;
         }
@@ -95,6 +98,15 @@ impl ActivitySpec {
 
         if let Some((current, max)) = self.party {
             activity = activity.party(Party::new().size([current, max]));
+        }
+
+        if !self.buttons.is_empty() {
+            activity = activity.buttons(
+                self.buttons
+                    .iter()
+                    .map(|(label, url)| Button::new(label.as_str(), url.as_str()))
+                    .collect(),
+            );
         }
 
         activity
@@ -151,6 +163,13 @@ mod tests {
         let mut other = base();
         other.state = Some("Investigando Robótica (10%)".into());
         assert!(other.differs_from(&base()));
+    }
+
+    #[test]
+    fn adding_a_button_counts_as_a_change() {
+        let mut with_button = base();
+        with_button.buttons = vec![("Get the mod".into(), "https://example.com".into())];
+        assert!(with_button.differs_from(&base()));
     }
 
     #[test]

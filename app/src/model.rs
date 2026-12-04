@@ -150,6 +150,9 @@ pub struct Display {
     pub mode: bool,
     pub player_name: bool,
     pub server: bool,
+    /// "Get the mod" button under the card. Missing in mods older than 0.6.1,
+    /// which then get the default (on), same as the setting's default.
+    pub get_mod_button: bool,
     pub timer: TimerMode,
 }
 
@@ -172,6 +175,7 @@ impl Default for Display {
             mode: true,
             player_name: false,
             server: false,
+            get_mod_button: true,
             timer: TimerMode::default(),
         }
     }

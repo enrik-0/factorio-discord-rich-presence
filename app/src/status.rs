@@ -15,6 +15,8 @@ pub struct Status {
     pub mod_data: bool,
     /// What's being published right now, to see it at a glance.
     pub headline: Option<String>,
+    /// A newer version of the app, once the background check finds one.
+    pub update: Option<crate::update::UpdateInfo>,
 }
 
 impl Status {
@@ -39,6 +41,10 @@ impl Status {
 
         if let Some(headline) = &self.headline {
             lines.push(headline.clone());
+        }
+
+        if let Some(update) = &self.update {
+            lines.push(format!("Update available: v{}", update.version));
         }
 
         lines.join("\n")
@@ -105,6 +111,7 @@ mod tests {
             discord_connected: true,
             mod_data: false,
             headline: Some("claro".into()),
+            update: None,
         };
         let texto = degradado.tooltip();
         assert!(texto.contains("without the mod"));
@@ -116,6 +123,17 @@ mod tests {
         };
         assert!(completo.tooltip().contains("Publishing"));
         assert!(!completo.tooltip().contains("without the mod"));
+
+        let desactualizado = Status {
+            update: Some(crate::update::UpdateInfo {
+                version: "0.9.0".into(),
+                url: "https://example.com".into(),
+            }),
+            ..completo
+        };
+        assert!(desactualizado
+            .tooltip()
+            .contains("Update available: v0.9.0"));
     }
 
     #[test]

@@ -102,6 +102,7 @@ turned on without anything showing up.
 | Singleplayer / multiplayer | on hover | yes |
 | My player name | on hover | no |
 | Server address | on hover | **no** |
+| "Get the mod" button | under the card | yes |
 | Timer | — | save playtime |
 
 Settings are **per player**, so in multiplayer everyone decides their own. The write
@@ -123,6 +124,11 @@ settings *and* in `config.toml`. It's the only field that exposes anything from 
 the game, so the app keeps a veto over the mod.
 
 Everything else is controlled from the mod's settings, in-game.
+
+**Update check.** Once a day the app asks GitHub (`api.github.com`) whether a newer
+version has been released, and if so shows it in the tray menu (and in the log). Nothing
+about you or your game is sent: it's a plain request for the list of releases. Turn it
+off with `check_updates = false` in `config.toml`.
 
 ## License
 
