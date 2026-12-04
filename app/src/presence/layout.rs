@@ -155,6 +155,7 @@ pub fn build(state: &GameState, privacy: &Privacy) -> ActivitySpec {
         small_text: None,
         start_timestamp: timer_start(state, display.timer),
         party: party_size(state),
+        buttons: Vec::new(), // filled in by the caller: it doesn't depend on the layout
     }
 }
 

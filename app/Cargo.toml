@@ -20,6 +20,7 @@ sysinfo = "0.39.6"
 toml = "1.1.4"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+ureq = "3.5.2"
 
 # The registry, clipboard, console window, and tray icon (tray-icon/muda need
 # GTK on Linux, which this project doesn't commit to having available) are

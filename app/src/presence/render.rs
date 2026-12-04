@@ -18,6 +18,10 @@ use crate::model::GameState;
 use crate::presence::layout::{self, prettify};
 use crate::presence::spec::{truncate, ActivitySpec};
 
+/// The button that links to the mod, so whoever sees the card can get it.
+pub const GET_MOD_LABEL: &str = "Get the mod";
+pub const MOD_PORTAL_URL: &str = "https://mods.factorio.com/mod/discord-rich-presence";
+
 pub fn render(state: &GameState, config: &Config) -> Option<ActivitySpec> {
     if !state.running {
         return None;
@@ -40,6 +44,16 @@ pub fn render(state: &GameState, config: &Config) -> Option<ActivitySpec> {
 
     let image = config.large_image.trim();
     spec.large_image = (!image.is_empty()).then(|| image.to_string());
+
+    // Like everything else, the mod's checkbox decides in the automatic
+    // layout, and the templates decide in template mode.
+    let get_mod_button = match &config.templates {
+        Some(templates) => templates.get_mod_button,
+        None => state.display().get_mod_button,
+    };
+    if get_mod_button {
+        spec.buttons = vec![(GET_MOD_LABEL.into(), MOD_PORTAL_URL.into())];
+    }
 
     Some(spec)
 }
@@ -253,6 +267,7 @@ mod tests {
                 details: "{save} en {planet}".into(),
                 state: "{tech_done} de {tech_total}".into(),
                 large_text: "Factorio".into(),
+                get_mod_button: false,
                 fallback: Fallback::default(),
             }),
             ..Config::default()
@@ -260,6 +275,29 @@ mod tests {
         let spec = render(&state(), &config).unwrap();
         assert_eq!(spec.details.as_deref(), Some("claro en Nauvis"));
         assert_eq!(spec.state.as_deref(), Some("41 de 1510"));
+        // The templates' own switch wins over the mod's checkbox (on here).
+        assert!(spec.buttons.is_empty());
+    }
+
+    #[test]
+    fn the_get_mod_button_is_on_by_default() {
+        let spec = render(&state(), &Config::default()).unwrap();
+        assert_eq!(
+            spec.buttons,
+            vec![(GET_MOD_LABEL.to_string(), MOD_PORTAL_URL.to_string())]
+        );
+    }
+
+    #[test]
+    fn the_mods_checkbox_turns_the_button_off() {
+        let mut state = state();
+        let mut display = state.display();
+        display.get_mod_button = false;
+        state.display = Some(display);
+        assert!(render(&state, &Config::default())
+            .unwrap()
+            .buttons
+            .is_empty());
     }
 
     #[test]

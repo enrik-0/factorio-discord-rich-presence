@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.1
+Date: ????
+  Features:
+    - New setting: a "Get the mod" button under your Discord card that links to this mod on the
+      Mod Portal. On by default; turn it off in the per-player mod settings. Needs the companion
+      app 0.8.0 or later. Discord hides buttons on your own profile: check from another account.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-09-30
   Features:

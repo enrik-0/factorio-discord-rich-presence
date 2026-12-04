@@ -206,6 +206,9 @@ pub fn dump(config: &Config) -> Result<()> {
             println!("  line 2      {}", opt(&spec.state));
             println!("  icon        {}", opt(&spec.large_image));
             println!("  tooltip     {}", opt(&spec.large_text));
+            for (label, url) in &spec.buttons {
+                println!("  button      {label} → {url}");
+            }
         }
         None => println!("Nothing would be published (Factorio is not running)."),
     }

@@ -52,6 +52,9 @@ data:extend({
   toggle("drp-show-player-name", "dk", false),
   toggle("drp-show-server", "dl", false),
 
+  -- Button under the card.
+  toggle("drp-show-get-mod-button", "dm", true),
+
   {
     type = "string-setting",
     name = "drp-timer",

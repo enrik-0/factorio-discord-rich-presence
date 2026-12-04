@@ -17,6 +17,10 @@ factorio_data_dir = ""
 # Clave del asset de Rich Presence. Vacío = sin imagen.
 large_image = "factorio"
 
+# Una vez al día pregunta a GitHub si hay una versión nueva de la aplicación y
+# lo avisa en el menú de la bandeja. No envía nada sobre ti ni tu partida.
+check_updates = true
+
 [privacy]
 # Veto de la aplicación, por encima de los ajustes del mod. La dirección del
 # servidor necesita estar activada en los dos sitios para llegar a mostrarse.
@@ -46,6 +50,8 @@ share_save_name = true
 # details    = "{planet} · {save}"
 # state      = "Researching {research} ({research_pct}%)"
 # large_text = "{planet} · {tech_done}/{tech_total} technologies · {mode}"
+# # Botón «Get the mod» bajo la tarjeta (en este modo se ignora la casilla del mod).
+# get_mod_button = true
 #
 # [templates.fallback]
 # state = "{tech_done}/{tech_total} technologies"
