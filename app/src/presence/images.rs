@@ -1,7 +1,8 @@
 //! The card's pictures: a large one for where the player is, and a small
 //! status badge in its corner.
 //!
-//! The images live in this repository (`assets/discord/`, drawn by
+//! The images live in this repository (`assets/discord/`: the game's own
+//! starmap planets and platform icon, plus two drawn badges; built by
 //! `scripts/make_discord_icons.py`) and are passed to Discord as URLs, which
 //! it fetches itself. That way nothing has to be uploaded to the Discord
 //! developer portal, and they work with any Application ID.
