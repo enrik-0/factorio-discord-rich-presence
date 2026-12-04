@@ -17,6 +17,8 @@
 #define AppName "Factorio Discord Rich Presence"
 #define AppExe "factorio-discord-rp.exe"
 #define ModUrl "https://mods.factorio.com/mod/discord-rich-presence"
+; Identity for Windows notifications. Must match APP_USER_MODEL_ID in app/src/notify.rs.
+#define AppUserModelId "enrik0.FactorioDiscordRP"
 
 [Setup]
 AppId={{B7C1E5D2-3F4A-4B8E-9D6C-2A5F8E1C7D90}
@@ -94,7 +96,12 @@ spanish.OpenModPage=Abrir la página del mod para instalarlo
 Source: "..\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--tray"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--tray"; AppUserModelID: "{#AppUserModelId}"
+
+[Registry]
+; The app registers this itself before its first notification; created here
+; too so uninstalling always removes it.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#AppUserModelId}"; ValueType: string; ValueName: "DisplayName"; ValueData: "Factorio Discord RP"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{#ModUrl}"; Description: "{cm:OpenModPage}"; Flags: shellexec postinstall skipifsilent

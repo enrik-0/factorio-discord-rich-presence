@@ -39,6 +39,7 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 tray-icon = "0.24.2"
+tauri-winrt-notification = "0.8.1"
 
 # Single-instance locking on Unix is done with flock on a file.
 [target.'cfg(unix)'.dependencies]

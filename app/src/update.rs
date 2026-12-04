@@ -32,6 +32,10 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 
 const CACHE_FILE: &str = "update-check.json";
 
+/// Last version a notification was shown for: one toast per version, not
+/// one per startup. Kept apart from the cache, which is rewritten daily.
+const NOTIFIED_FILE: &str = "update-notified.txt";
+
 /// A newer version than the one running.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateInfo {
@@ -58,6 +62,8 @@ pub fn spawn_check(config: &Config, shared: &std::sync::Arc<Shared>) {
                     url = %update.url,
                     "a new version of the app is available"
                 );
+                #[cfg(windows)]
+                notify_once(&update, notified_path().as_deref());
                 shared.update(|status| status.update = Some(update));
             }
             Ok(None) => debug!(current = CURRENT, "the app is up to date"),
@@ -67,6 +73,39 @@ pub fn spawn_check(config: &Config, shared: &std::sync::Arc<Shared>) {
     if let Err(err) = spawned {
         debug!(%err, "could not spawn the update-check thread");
     }
+}
+
+/// Shows the Windows notification unless this version was already announced.
+#[cfg(windows)]
+fn notify_once(update: &UpdateInfo, notified: Option<&Path>) {
+    if let Some(path) = notified {
+        if !should_notify(path, &update.version) {
+            debug!(version = %update.version, "update already notified");
+            return;
+        }
+    }
+    match crate::notify::update_available(update) {
+        Ok(()) => {
+            if let Some(path) = notified {
+                if let Err(err) = std::fs::write(path, &update.version) {
+                    debug!(%err, "could not remember the notified version");
+                }
+            }
+        }
+        // The tray entry is still there, so this isn't worth more than a line.
+        Err(err) => info!(%err, "could not show the update notification"),
+    }
+}
+
+/// `false` only if this exact version was already notified.
+#[cfg_attr(
+    unix,
+    allow(dead_code, reason = "notifications are Windows-only for now")
+)]
+fn should_notify(path: &Path, version: &str) -> bool {
+    std::fs::read_to_string(path)
+        .map(|seen| seen.trim() != version)
+        .unwrap_or(true)
 }
 
 /// Newest published version, if it's newer than this one. Uses the cached
@@ -234,6 +273,16 @@ fn cache_path() -> Option<PathBuf> {
     crate::paths::app_dir().ok().map(|dir| dir.join(CACHE_FILE))
 }
 
+#[cfg_attr(
+    unix,
+    allow(dead_code, reason = "notifications are Windows-only for now")
+)]
+fn notified_path() -> Option<PathBuf> {
+    crate::paths::app_dir()
+        .ok()
+        .map(|dir| dir.join(NOTIFIED_FILE))
+}
+
 fn read_cache(path: &Path) -> Option<CacheEntry> {
     let text = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&text).ok()
@@ -329,6 +378,22 @@ mod tests {
         // A fresh entry is trusted, so this never touches the network.
         let update = check(Some(&path)).unwrap().unwrap();
         assert_eq!(update.version, "999.0.0");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn each_version_is_notified_only_once() {
+        let dir = std::env::temp_dir().join(format!("fdrp-notified-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(NOTIFIED_FILE);
+
+        // Never notified → yes.
+        assert!(should_notify(&path, "0.8.0"));
+        std::fs::write(&path, "0.8.0").unwrap();
+        // Same version again → no; a newer one → yes.
+        assert!(!should_notify(&path, "0.8.0"));
+        assert!(should_notify(&path, "0.9.0"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -13,6 +13,8 @@ mod lifetime;
 mod logging;
 mod merge;
 mod model;
+#[cfg(windows)]
+mod notify;
 mod paths;
 mod presence;
 mod run;
@@ -400,6 +402,15 @@ fn hide_console() {
 /// it's normal for it to stay attached to it.
 #[cfg(unix)]
 fn hide_console() {}
+
+/// Opens a web page in the default browser, without flashing a console window
+/// (which `cmd /C start` would do from the tray).
+#[cfg(windows)]
+pub fn open_url(url: &str) {
+    let _ = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn();
+}
 
 /// Checks what can be checked without depending on Discord or Factorio.
 fn run_check(config: &Config) -> Result<()> {

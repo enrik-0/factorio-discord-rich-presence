@@ -140,7 +140,7 @@ fn pump_messages(
                 }
             } else if event.id == *update_item.id() {
                 if let Some(url) = &update_url {
-                    windows::open_in_explorer(std::path::Path::new(url));
+                    crate::open_url(url);
                 }
             } else if event.id == *log_item.id() {
                 if let Some(path) = log_path {
