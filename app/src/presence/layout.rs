@@ -215,13 +215,22 @@ pub fn location_label(state: &GameState) -> Option<String> {
                 prettify(origin),
                 prettify(destination)
             ));
+        }
+        // Progress and "paused" share one pair of brackets: "(62%, paused)".
+        let mut notes = Vec::new();
+        if platform.location.is_none() {
             if let Some(progress) = platform.progress {
-                let percent = (progress.clamp(0.0, 1.0) * 100.0).round() as u32;
-                label.push_str(&format!(" ({percent}%)"));
+                notes.push(format!(
+                    "{}%",
+                    (progress.clamp(0.0, 1.0) * 100.0).round() as u32
+                ));
             }
         }
         if platform.state.as_deref() == Some("paused") {
-            label.push_str(" (paused)");
+            notes.push("paused".to_string());
+        }
+        if !notes.is_empty() {
+            label.push_str(&format!(" ({})", notes.join(", ")));
         }
     }
     Some(label)
@@ -734,6 +743,22 @@ mod tests {
         assert_eq!(
             location_label(&state).as_deref(),
             Some("🚀 Rocket Express · orbiting Gleba (paused)")
+        );
+    }
+
+    #[test]
+    fn progress_and_paused_share_the_brackets() {
+        let state = on_platform(Platform {
+            name: Some("Rocket Express".into()),
+            state: Some("paused".into()),
+            origin: Some("nauvis".into()),
+            destination: Some("fulgora".into()),
+            progress: Some(0.63),
+            ..Default::default()
+        });
+        assert_eq!(
+            location_label(&state).as_deref(),
+            Some("🚀 Rocket Express · Nauvis → Fulgora (63%, paused)")
         );
     }
 
