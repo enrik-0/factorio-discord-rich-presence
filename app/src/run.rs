@@ -3,9 +3,10 @@
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 use crate::config::Config;
+use crate::datadir::{self, DataDir};
 use crate::lifetime::GameLifetime;
 use crate::merge::merge;
 use crate::presence::render::render;
@@ -25,17 +26,16 @@ const SHUTDOWN_POLL: Duration = Duration::from_millis(200);
 /// Factorio, once seen, stops running (launcher mode).
 pub fn run(config: &Config, shared: &Shared, exit_with_game: bool) -> Result<()> {
     let application_id = config.application_id()?;
-    let data_dir = config.factorio_data_dir()?;
-    let script_output = data_dir.join("script-output");
-
-    info!(data = %data_dir.display(), "watching Factorio");
+    // A wrong `factorio_data_dir` is a mistake worth failing for right away.
+    datadir::configured_dir(&config.factorio_data_dir)?;
 
     let mut sink = DiscordSink::new(application_id)?;
     let mut process = ProcessWatcher::new();
-    let mut log = LogWatcher::new(logfile::default_log_path(&data_dir));
-    let mut modfile = ModFileWatcher::new(&script_output);
-
-    debug!(file = %modfile.path().display(), "mod state file");
+    // Until the game shows up, point at the default folder. Each time it
+    // starts the folder is resolved again from the process itself, because a
+    // portable install keeps its data somewhere else.
+    let mut watchers = Watchers::new(datadir::resolve(&config.factorio_data_dir, None)?);
+    info!(data = %watchers.dir.path.display(), "waiting for Factorio");
 
     let mut was_running = false;
     let mut lifetime = exit_with_game.then(|| GameLifetime::new(Instant::now()));
@@ -44,16 +44,28 @@ pub fn run(config: &Config, shared: &Shared, exit_with_game: bool) -> Result<()>
         process.poll();
         let running = process.is_running();
 
+        if running && !was_running {
+            match datadir::resolve(&config.factorio_data_dir, process.game()) {
+                Ok(dir) => watchers = Watchers::new(dir),
+                Err(err) => {
+                    warn!(%err, "could not resolve the data folder; keeping the previous one")
+                }
+            }
+            info!(
+                data = %watchers.dir.path.display(),
+                origin = watchers.dir.origin.describe(),
+                "Factorio running"
+            );
+        }
+
         if running {
             // Disk is only touched while the game is alive.
-            log.poll();
-            modfile.poll();
+            watchers.log.poll();
+            watchers.modfile.poll();
         }
 
         if running != was_running {
-            if running {
-                info!("Factorio running");
-            } else {
+            if !running {
                 info!("Factorio closed; clearing Discord state");
                 sink.clear();
                 shared.update(|status| status.headline = None);
@@ -69,7 +81,7 @@ pub fn run(config: &Config, shared: &Shared, exit_with_game: bool) -> Result<()>
         }
 
         if running {
-            let state = merge(running, log.facts(), modfile.state());
+            let state = merge(running, watchers.log.facts(), watchers.modfile.state());
             if let Some(spec) = render(&state, config) {
                 if sink.publish(&spec) {
                     let headline = [spec.details.as_deref(), spec.state.as_deref()]
@@ -108,6 +120,22 @@ pub fn run(config: &Config, shared: &Shared, exit_with_game: bool) -> Result<()>
     Ok(())
 }
 
+/// What is read from the data folder of the current game.
+struct Watchers {
+    dir: DataDir,
+    log: LogWatcher,
+    modfile: ModFileWatcher,
+}
+
+impl Watchers {
+    fn new(dir: DataDir) -> Self {
+        let log = LogWatcher::new(logfile::default_log_path(&dir.path));
+        let modfile = ModFileWatcher::new(&dir.path.join("script-output"));
+        debug!(file = %modfile.path().display(), "mod state file");
+        Self { dir, log, modfile }
+    }
+}
+
 /// Sleeps the cycle, but checking now and then whether it's time to close.
 fn sleep_until_shutdown(shared: &Shared, total: Duration) {
     let mut left = total;
@@ -120,14 +148,13 @@ fn sleep_until_shutdown(shared: &Shared, total: Duration) {
 
 /// Diagnostics: prints what the sources currently see, without touching Discord.
 pub fn dump(config: &Config) -> Result<()> {
-    let data_dir = config.factorio_data_dir()?;
-    let script_output = data_dir.join("script-output");
-
     let mut process = ProcessWatcher::new();
-    let mut log = LogWatcher::new(logfile::default_log_path(&data_dir));
-    let mut modfile = ModFileWatcher::new(&script_output);
-
     process.poll();
+
+    let data_dir = datadir::resolve(&config.factorio_data_dir, process.game())?;
+    let mut log = LogWatcher::new(logfile::default_log_path(&data_dir.path));
+    let mut modfile = ModFileWatcher::new(&data_dir.path.join("script-output"));
+
     log.poll();
     modfile.poll();
 
@@ -136,7 +163,12 @@ pub fn dump(config: &Config) -> Result<()> {
     // useful to see whether the log is being interpreted correctly.
     println!("--- sources ---");
     println!("Factorio process     {}", yes_no(process.is_running()));
-    println!("Log                  {}", log_path_hint(&data_dir));
+    println!(
+        "Data folder          {} ({})",
+        data_dir.path.display(),
+        data_dir.origin.describe()
+    );
+    println!("Log                  {}", log_path_hint(&data_dir.path));
     println!("  save               {}", opt(&log.facts().save_name));
     println!("  version            {}", opt(&log.facts().game_version));
     println!(

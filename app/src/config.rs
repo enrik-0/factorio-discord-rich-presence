@@ -46,7 +46,7 @@ fn resolve_application_id<'a>(
 pub struct Config {
     /// Discord Application ID. Mandatory.
     pub application_id: String,
-    /// Factorio data folder. Empty = auto-detect.
+    /// Factorio data folder. Empty = detect it (also for portable installs).
     pub factorio_data_dir: String,
     /// Asset key uploaded to the Discord developer portal, used where there's
     /// no picture of our own (planets from mods...). Empty = no image at all.
@@ -208,43 +208,6 @@ impl Config {
     pub fn application_id(&self) -> Result<&str> {
         resolve_application_id(&self.application_id, INCLUDED_APPLICATION_ID)
     }
-
-    /// Factorio data folder: the one containing `script-output`, `saves`,
-    /// and `factorio-current.log`.
-    pub fn factorio_data_dir(&self) -> Result<PathBuf> {
-        if !self.factorio_data_dir.trim().is_empty() {
-            let path = PathBuf::from(self.factorio_data_dir.trim());
-            if !path.is_dir() {
-                bail!("factorio_data_dir is not a directory: {}", path.display());
-            }
-            return Ok(path);
-        }
-
-        let path = default_factorio_data_dir()?;
-        if !path.is_dir() {
-            bail!(
-                "could not find the Factorio data folder at {}. \
-                 Set it manually in config.toml (factorio_data_dir).",
-                path.display()
-            );
-        }
-        Ok(path)
-    }
-}
-
-/// Default location of Factorio's data folder: `%APPDATA%\Factorio` on
-/// Windows, `~/.factorio` on Unix (where Factorio actually puts it on Linux).
-#[cfg(windows)]
-fn default_factorio_data_dir() -> Result<PathBuf> {
-    let appdata =
-        std::env::var("APPDATA").context("could not read %APPDATA% to locate Factorio")?;
-    Ok(PathBuf::from(appdata).join("Factorio"))
-}
-
-#[cfg(unix)]
-fn default_factorio_data_dir() -> Result<PathBuf> {
-    let home = std::env::var("HOME").context("could not read $HOME to locate Factorio")?;
-    Ok(PathBuf::from(home).join(".factorio"))
 }
 
 #[cfg(test)]

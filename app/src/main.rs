@@ -8,6 +8,7 @@
 
 mod autostart;
 mod config;
+mod datadir;
 mod instance;
 mod lifetime;
 mod logging;
@@ -419,9 +420,23 @@ fn run_check(config: &Config) -> Result<()> {
         Err(err) => println!("Application ID     MISSING\n  {err}"),
     }
 
-    match config.factorio_data_dir() {
-        Ok(dir) => {
-            println!("Factorio data      {}", dir.display());
+    // The folder depends on the running game (portable installs), so it's
+    // resolved against the process when Factorio happens to be open.
+    let mut process = sources::ProcessWatcher::new();
+    process.poll();
+    match datadir::resolve(&config.factorio_data_dir, process.game()) {
+        Ok(found) => {
+            let dir = found.path;
+            println!(
+                "Factorio data      {} (from {}{})",
+                dir.display(),
+                found.origin.describe(),
+                if process.is_running() {
+                    ""
+                } else {
+                    "; Factorio is not running, so a portable install can't be detected"
+                }
+            );
             let log = dir.join("factorio-current.log");
             println!(
                 "  factorio-current.log  {}",

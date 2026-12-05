@@ -6,7 +6,9 @@
 
 use std::time::{Duration, Instant};
 
-use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+use crate::datadir::GameProcess;
 
 /// Executable names depending on platform and installation.
 const EXECUTABLES: &[&str] = &["factorio.exe", "factorio"];
@@ -16,7 +18,7 @@ const REFRESH_EVERY: Duration = Duration::from_secs(2);
 
 pub struct ProcessWatcher {
     system: System,
-    running: bool,
+    game: Option<GameProcess>,
     last_refresh: Option<Instant>,
 }
 
@@ -30,13 +32,19 @@ impl ProcessWatcher {
     pub fn new() -> Self {
         Self {
             system: System::new(),
-            running: false,
+            game: None,
             last_refresh: None,
         }
     }
 
     pub fn is_running(&self) -> bool {
-        self.running
+        self.game.is_some()
+    }
+
+    /// The running game's executable and arguments, when the system lets us
+    /// read them. `None` when Factorio isn't running.
+    pub fn game(&self) -> Option<&GameProcess> {
+        self.game.as_ref()
     }
 
     pub fn poll(&mut self) {
@@ -50,12 +58,32 @@ impl ProcessWatcher {
         self.system.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
-            ProcessRefreshKind::nothing(),
+            ProcessRefreshKind::nothing()
+                .with_exe(UpdateKind::OnlyIfNotSet)
+                .with_cmd(UpdateKind::OnlyIfNotSet),
         );
 
-        self.running = self.system.processes().values().any(|process| {
-            let name = process.name().to_string_lossy().to_ascii_lowercase();
-            EXECUTABLES.iter().any(|candidate| name == *candidate)
-        });
+        // With several instances (a headless server next to the client) the
+        // lowest PID is picked, so the choice doesn't flip between polls.
+        self.game = self
+            .system
+            .processes()
+            .iter()
+            .filter(|(_, process)| {
+                let name = process.name().to_string_lossy().to_ascii_lowercase();
+                EXECUTABLES.iter().any(|candidate| name == *candidate)
+            })
+            .min_by_key(|(pid, _)| **pid)
+            .map(|(_, process)| GameProcess {
+                // Unreadable (access denied): an empty path resolves to no
+                // portable layout, i.e. the default folder.
+                exe: process.exe().map(|p| p.to_path_buf()).unwrap_or_default(),
+                args: process
+                    .cmd()
+                    .iter()
+                    .skip(1)
+                    .map(|arg| arg.to_string_lossy().into_owned())
+                    .collect(),
+            });
     }
 }
