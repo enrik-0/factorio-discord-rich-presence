@@ -15,6 +15,7 @@ use std::collections::HashMap;
 
 use crate::config::{Config, Privacy};
 use crate::model::GameState;
+use crate::presence::images;
 use crate::presence::layout::{self, prettify};
 use crate::presence::spec::{truncate, ActivitySpec};
 
@@ -42,8 +43,11 @@ pub fn render(state: &GameState, config: &Config) -> Option<ActivitySpec> {
         None => base,
     };
 
-    let image = config.large_image.trim();
-    spec.large_image = (!image.is_empty()).then(|| image.to_string());
+    spec.large_image = images::large_image(state, config);
+    if let Some((image, text)) = images::small_image(state, config) {
+        spec.small_image = Some(image);
+        spec.small_text = Some(text);
+    }
 
     // Like everything else, the mod's checkbox decides in the automatic
     // layout, and the templates decide in template mode.
@@ -82,11 +86,9 @@ fn build_vars(state: &GameState, privacy: &Privacy) -> HashMap<&'static str, Str
 
     if let Some(surface) = &state.surface {
         vars.insert("surface", surface.name.clone());
-        let pretty = match surface.kind.as_str() {
-            "platform" => "Space platform".to_string(),
-            _ => prettify(&surface.name),
-        };
-        vars.insert("planet", pretty);
+        if let Some(location) = layout::location_label(state) {
+            vars.insert("planet", location);
+        }
     }
 
     if let Some(research) = &state.research {
@@ -203,6 +205,7 @@ mod tests {
                 name: "nauvis".into(),
                 kind: "planet".into(),
                 planet: Some("nauvis".into()),
+                platform: None,
             }),
             research: Some(Research {
                 current: Some("oil-gathering".into()),
@@ -257,7 +260,11 @@ mod tests {
     fn with_no_templates_the_automatic_layout_takes_over() {
         let spec = render(&state(), &Config::default()).unwrap();
         assert_eq!(spec.details.as_deref(), Some("claro · Nauvis"));
-        assert_eq!(spec.large_image.as_deref(), Some("factorio"));
+        // On a known planet, its own picture rather than the generic asset.
+        assert!(spec
+            .large_image
+            .as_deref()
+            .is_some_and(|image| image.ends_with("/nauvis.png")));
     }
 
     #[test]

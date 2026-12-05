@@ -87,6 +87,7 @@ mod tests {
                 name: "fulgora".into(),
                 kind: "planet".into(),
                 planet: Some("fulgora".into()),
+                platform: None,
             }),
             research: Some(Research {
                 current: Some("electromagnetic-plant".into()),

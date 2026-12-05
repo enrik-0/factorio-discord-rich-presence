@@ -48,8 +48,13 @@ pub struct Config {
     pub application_id: String,
     /// Factorio data folder. Empty = auto-detect.
     pub factorio_data_dir: String,
-    /// Asset key uploaded to the Discord developer portal. Empty = no image.
+    /// Asset key uploaded to the Discord developer portal, used where there's
+    /// no picture of our own (planets from mods...). Empty = no image at all.
     pub large_image: String,
+    /// Picture of the planet or platform, and a small AFK/multiplayer badge.
+    pub card_images: bool,
+    /// Where those pictures are served from. Empty = this repository on GitHub.
+    pub images_base_url: String,
     pub privacy: Privacy,
     /// Advanced mode. Absent = automatic layout based on the mod's settings.
     pub templates: Option<Templates>,
@@ -117,6 +122,8 @@ impl Default for Config {
             application_id: String::new(),
             factorio_data_dir: String::new(),
             large_image: "factorio".into(),
+            card_images: true,
+            images_base_url: String::new(),
             privacy: Privacy::default(),
             templates: None,
             check_updates: true,

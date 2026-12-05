@@ -138,6 +138,7 @@ local function build_display(settings)
   return {
     save = settings["drp-show-save"].value,
     planet = settings["drp-show-planet"].value,
+    platform_name = settings["drp-show-platform-name"].value,
     overhaul = settings["drp-show-overhaul"].value,
     research = settings["drp-show-research"].value,
     tech_count = settings["drp-show-tech-count"].value,

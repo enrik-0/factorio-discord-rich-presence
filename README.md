@@ -92,6 +92,7 @@ turned on without anything showing up.
 |---|---|---|
 | Save name | line 1 | yes |
 | Planet | line 1 | yes |
+| Space platform name | line 1 | yes |
 | Main modpack | line 1 | no |
 | Current research | line 2 | yes |
 | Science per minute (SPM) | line 2 | always, hidden while zero |

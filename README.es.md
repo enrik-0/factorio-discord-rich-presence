@@ -93,6 +93,7 @@ casilla puede activarse sin que aparezca nada.
 |---|---|---|
 | Nombre de la partida | línea 1 | sí |
 | Planeta | línea 1 | sí |
+| Nombre de la plataforma espacial | línea 1 | sí |
 | Modpack principal | línea 1 | no |
 | Investigación en curso | línea 2 | sí |
 | Ciencia por minuto (SPM) | línea 2 | siempre, oculto mientras sea cero |

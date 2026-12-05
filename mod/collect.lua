@@ -52,6 +52,48 @@ local function describe_surface(surface)
   return "other", nil
 end
 
+--- defines.space_platform_state value → its name, for the JSON.
+local platform_state_names = {}
+for name, value in pairs(defines.space_platform_state) do
+  platform_state_names[value] = name
+end
+
+--- Where a space platform is, or where it's heading. Only prototype names:
+--- the app makes them readable. Absent fields are just left out of the JSON.
+---
+--- While travelling, `distance` goes from 0 at `connection.from` to 1 at
+--- `connection.to`, whichever way the platform is flying; the last location
+--- it visited tells the direction.
+--- @return table|nil
+function collect.describe_platform(platform)
+  if not (platform and platform.valid) then
+    return nil
+  end
+  local info = {
+    name = platform.name,
+    state = platform_state_names[platform.state],
+  }
+
+  local location = platform.space_location
+  if location then
+    info.location = location.name
+    return info
+  end
+
+  local connection = platform.space_connection
+  if connection then
+    local from, to = connection.from.name, connection.to.name
+    local distance = platform.distance or 0
+    local last = platform.last_visited_space_location
+    if last and last.name == to then
+      info.origin, info.destination, info.progress = to, from, 1 - distance
+    else
+      info.origin, info.destination, info.progress = from, to, distance
+    end
+  end
+  return info
+end
+
 --- Evolution factor of the surface the player is on.
 --- A single call, no iteration. Returns 0 on surfaces without enemies.
 local function evolution_of(force, surface)
@@ -249,6 +291,7 @@ function collect.build_payload(player, opts)
       name = surface.name,
       kind = kind,
       planet = planet,
+      platform = collect.describe_platform(surface.platform),
     },
     research = research,
     game = {

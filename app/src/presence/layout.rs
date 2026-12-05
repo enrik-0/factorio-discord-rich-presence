@@ -27,7 +27,7 @@ pub fn build(state: &GameState, privacy: &Privacy) -> ActivitySpec {
         }
     }
     if display.planet {
-        if let Some(planet) = planet_label(state) {
+        if let Some(planet) = location_label(state) {
             line1.push(planet);
         }
     }
@@ -183,15 +183,94 @@ fn party_size(state: &GameState) -> Option<(i32, i32)> {
     Some((online, online))
 }
 
-fn planet_label(state: &GameState) -> Option<String> {
+/// Where the player is: the planet, or on a space platform, the platform and
+/// where it is or where it's heading:
+///
+/// - `🚀 Rocket Express · Nauvis → Fulgora (62%)`
+/// - `🚀 Rocket Express · orbiting Gleba`
+pub fn location_label(state: &GameState) -> Option<String> {
     let surface = state.surface.as_ref()?;
-    Some(match surface.kind.as_str() {
-        "platform" => "Space platform".to_string(),
-        _ => prettify(&surface.name),
-    })
+    if surface.kind != "platform" {
+        return Some(prettify(&surface.name));
+    }
+
+    let name = surface
+        .platform
+        .as_ref()
+        .and_then(|platform| platform.name.as_deref())
+        .map(strip_rich_text)
+        .filter(|name| !name.is_empty());
+    let mut label = match name {
+        Some(name) if state.display().platform_name => format!("🚀 {name}"),
+        _ => "🚀 Space platform".to_string(),
+    };
+
+    if let Some(platform) = &surface.platform {
+        if let Some(location) = &platform.location {
+            label.push_str(&format!(" · orbiting {}", prettify(location)));
+        } else if let (Some(origin), Some(destination)) = (&platform.origin, &platform.destination)
+        {
+            label.push_str(&format!(
+                " · {} → {}",
+                prettify(origin),
+                prettify(destination)
+            ));
+        }
+        // Progress and "paused" share one pair of brackets: "(62%, paused)".
+        let mut notes = Vec::new();
+        // Only while travelling: a platform in orbit with no schedule is
+        // "paused" to the game, which reads oddly on the card.
+        if platform.location.is_none() {
+            if let Some(progress) = platform.progress {
+                notes.push(format!(
+                    "{}%",
+                    (progress.clamp(0.0, 1.0) * 100.0).round() as u32
+                ));
+            }
+            if platform.state.as_deref() == Some("paused") {
+                notes.push("paused".to_string());
+            }
+        }
+        if !notes.is_empty() {
+            label.push_str(&format!(" ({})", notes.join(", ")));
+        }
+    }
+    Some(label)
 }
 
-fn mode_label(state: &GameState) -> String {
+/// Removes Factorio rich-text tags (`[item=iron-plate]`, `[color=red]`,
+/// `[/color]`...), which Discord would show as-is. Anything else in brackets
+/// is kept.
+fn strip_rich_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open..];
+        match after.find(']') {
+            Some(close) if is_rich_text_tag(&after[1..close]) => rest = &after[close + 1..],
+            _ => {
+                out.push('[');
+                rest = &after[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    // Tags often sit next to spaces: don't leave doubles behind.
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn is_rich_text_tag(inner: &str) -> bool {
+    let tag = inner.strip_prefix('/').unwrap_or(inner);
+    let name = tag.split('=').next().unwrap_or("");
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c == '-' || c == '_')
+        && (inner.starts_with('/') || tag.contains('='))
+}
+
+pub fn mode_label(state: &GameState) -> String {
     match (state.multiplayer, state.players_online) {
         (Some(true), Some(players)) => format!("Multiplayer ({players})"),
         (Some(true), None) => "Multiplayer".to_string(),
@@ -215,7 +294,7 @@ fn format_count(n: f64) -> String {
 
 /// `125` → `2 min`, `4200` → `1h 10min`. Only hours and minutes: seconds add
 /// nothing for "how long has it been since you touched anything".
-fn format_afk(total_secs: i64) -> String {
+pub fn format_afk(total_secs: i64) -> String {
     let minutes = total_secs / 60;
     if minutes < 60 {
         format!("{minutes} min")
@@ -260,7 +339,7 @@ pub fn prettify(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Display, Research, Surface};
+    use crate::model::{Display, Platform, Research, Surface};
 
     /// Replica of the real state of the test save: Krastorio2, 240 mods,
     /// Nauvis, researching oil extraction.
@@ -283,6 +362,7 @@ mod tests {
                 name: "nauvis".into(),
                 kind: "planet".into(),
                 planet: Some("nauvis".into()),
+                platform: None,
             }),
             research: Some(Research {
                 current: Some("oil-gathering".into()),
@@ -610,5 +690,116 @@ mod tests {
             Some("a · b")
         );
         assert_eq!(join_fitting(vec![]), None);
+    }
+
+    fn on_platform(platform: Platform) -> GameState {
+        GameState {
+            surface: Some(Surface {
+                name: "platform-1".into(),
+                kind: "platform".into(),
+                planet: None,
+                platform: Some(platform),
+            }),
+            ..real_state()
+        }
+    }
+
+    #[test]
+    fn a_travelling_platform_shows_its_route_and_progress() {
+        let state = on_platform(Platform {
+            name: Some("Rocket Express".into()),
+            state: Some("on_the_path".into()),
+            origin: Some("nauvis".into()),
+            destination: Some("fulgora".into()),
+            progress: Some(0.623),
+            ..Default::default()
+        });
+        assert_eq!(
+            location_label(&state).as_deref(),
+            Some("🚀 Rocket Express · Nauvis → Fulgora (62%)")
+        );
+    }
+
+    #[test]
+    fn a_stopped_platform_shows_where_it_orbits() {
+        let state = on_platform(Platform {
+            name: Some("Rocket Express".into()),
+            state: Some("waiting_at_station".into()),
+            location: Some("solar-system-edge".into()),
+            ..Default::default()
+        });
+        assert_eq!(
+            location_label(&state).as_deref(),
+            Some("🚀 Rocket Express · orbiting Solar system edge")
+        );
+    }
+
+    #[test]
+    fn a_paused_platform_in_orbit_just_orbits() {
+        // A new platform with no schedule is "paused" to the game: not worth saying.
+        let state = on_platform(Platform {
+            name: Some("Rocket Express".into()),
+            state: Some("paused".into()),
+            location: Some("gleba".into()),
+            ..Default::default()
+        });
+        assert_eq!(
+            location_label(&state).as_deref(),
+            Some("🚀 Rocket Express · orbiting Gleba")
+        );
+    }
+
+    #[test]
+    fn progress_and_paused_share_the_brackets() {
+        let state = on_platform(Platform {
+            name: Some("Rocket Express".into()),
+            state: Some("paused".into()),
+            origin: Some("nauvis".into()),
+            destination: Some("fulgora".into()),
+            progress: Some(0.63),
+            ..Default::default()
+        });
+        assert_eq!(
+            location_label(&state).as_deref(),
+            Some("🚀 Rocket Express · Nauvis → Fulgora (63%, paused)")
+        );
+    }
+
+    #[test]
+    fn the_platform_name_can_be_hidden() {
+        let mut state = on_platform(Platform {
+            name: Some("Secret base".into()),
+            location: Some("nauvis".into()),
+            ..Default::default()
+        });
+        let mut display = state.display();
+        display.platform_name = false;
+        state.display = Some(display);
+        assert_eq!(
+            location_label(&state).as_deref(),
+            Some("🚀 Space platform · orbiting Nauvis")
+        );
+    }
+
+    #[test]
+    fn an_old_mod_without_platform_data_still_says_platform() {
+        let mut state = on_platform(Platform::default());
+        state.surface.as_mut().unwrap().platform = None;
+        assert_eq!(location_label(&state).as_deref(), Some("🚀 Space platform"));
+    }
+
+    #[test]
+    fn rich_text_tags_are_removed_from_platform_names() {
+        assert_eq!(
+            strip_rich_text("[item=iron-plate] Iron [color=red]Express[/color]"),
+            "Iron Express"
+        );
+        // Brackets that aren't tags survive.
+        assert_eq!(strip_rich_text("Base [2] [WIP]"), "Base [2] [WIP]");
+    }
+
+    #[test]
+    fn planets_are_unchanged() {
+        assert_eq!(location_label(&real_state()).as_deref(), Some("Nauvis"));
     }
 }
