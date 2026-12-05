@@ -15,7 +15,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use common::{app, fake_executable, process_exists, tempdir, Guard};
+use common::{app, fake_executable, idle, process_exists, tempdir, Guard};
 use serde_json::Value;
 
 const STATE: &str = r#"{
@@ -161,7 +161,7 @@ fn publishes_the_activity_discord_would_show_and_clears_it_when_the_game_closes(
     fake_executable(&game);
     let mut factorio = Guard(
         std::process::Command::new(&game)
-            .arg("120")
+            .args(idle(120))
             .spawn()
             .unwrap(),
     );
@@ -211,7 +211,7 @@ fn launcher_mode_starts_the_game_publishes_and_exits_with_it() {
             .arg("--config")
             .arg(&config)
             .arg(&game)
-            .arg("5")
+            .args(idle(5))
             .spawn()
             .unwrap(),
     );
@@ -244,7 +244,7 @@ fn it_connects_when_discord_is_opened_after_the_game() {
     fake_executable(&game);
     let _factorio = Guard(
         std::process::Command::new(&game)
-            .arg("120")
+            .args(idle(120))
             .spawn()
             .unwrap(),
     );

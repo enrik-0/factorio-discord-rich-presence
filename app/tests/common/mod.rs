@@ -60,11 +60,20 @@ fn find_in_path(name: &str) -> PathBuf {
         .unwrap_or_else(|| panic!("`{name}` not found in PATH"))
 }
 
-/// A copy of `sleep` under another name. The kernel names a process after the
-/// file it was started from, which is all the app looks at.
+/// A copy of the shell under another name. The kernel names a process after
+/// the file it was started from, which is all the app looks at. (`sleep`
+/// can't be copied: on some systems it's one multi-call binary that works out
+/// what to be from its name.) Run it with [`idle`].
 pub fn fake_executable(path: &Path) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::copy(find_in_path("sleep"), path).unwrap();
+    std::fs::copy(find_in_path("sh"), path).unwrap();
+}
+
+/// Arguments that make [`fake_executable`] stay alive for `seconds`. The
+/// trailing `exit` keeps the shell from replacing itself with `sleep`, which
+/// would change the process name.
+pub fn idle(seconds: u32) -> [String; 2] {
+    ["-c".into(), format!("sleep {seconds}; exit 0")]
 }
 
 /// Kills the child when the test ends, however it ends.

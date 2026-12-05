@@ -13,7 +13,7 @@ use std::process::Output;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use common::{app_env, fake_executable, process_exists, tempdir, BIN};
+use common::{app_env, fake_executable, idle, process_exists, tempdir, BIN};
 
 const ACCOUNT: u32 = 275_875_734;
 
@@ -291,7 +291,10 @@ impl FakeSteam {
     fn start(root: &Path) -> Self {
         let exe = root.join("fake/steam");
         fake_executable(&exe);
-        let mut child = std::process::Command::new(&exe).arg("300").spawn().unwrap();
+        let mut child = std::process::Command::new(&exe)
+            .args(idle(300))
+            .spawn()
+            .unwrap();
         let pid = child.id();
         std::thread::spawn(move || {
             let _ = child.wait();
