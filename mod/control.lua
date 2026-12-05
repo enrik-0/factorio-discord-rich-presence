@@ -240,13 +240,17 @@ end
 -- Timer registration
 --------------------------------------------------------------------------------
 
+-- Factorio keeps one handler per nth value, so this must never equal the write
+-- timer's `seconds * 60`: it's deliberately not a multiple of 60.
+local REMINDER_POLL_TICKS = 121
+
 local function register_timer()
   script.on_nth_tick(nil)
   local seconds = settings.global["drp-interval-seconds"].value
   script.on_nth_tick(seconds * 60, write_state)
   -- Loading a save may not fire `on_player_joined_game`, so this polling
   -- catches singleplayer loads. It acts at most once per join/load.
-  script.on_nth_tick(120, reminder.check_all)
+  script.on_nth_tick(REMINDER_POLL_TICKS, reminder.check_all)
 end
 
 --------------------------------------------------------------------------------
