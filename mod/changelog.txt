@@ -1,6 +1,23 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.3
+Date: 2026-12-05
+  Info:
+    - Changelog only: the 0.6.2 entry now also lists what's new in the companion app 0.9.0.
+      The mod itself is unchanged.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.2
 Date: 2026-12-05
+  Info:
+    - Comes with the companion app 0.9.0 (get it from the reminder's link, or from the app's
+      GitHub Releases page). What's new in the app:
+    - Works without Steam: the installer has a new "Without Steam" option (the app starts with
+      Windows and waits in the tray), and portable (zip) installs of Factorio are detected on
+      their own, wherever they keep their data.
+    - Linux (experimental): automatic setup of Factorio's Steam launch options (native Steam and
+      Flatpak), copying the launch line to the clipboard, and starting with the desktop session.
+      Feedback from Linux and Steam Deck players is very welcome on the project's GitHub.
+    - Linux fix: when the app launches the game, the Discord card is now cleared and the app
+      closes when Factorio exits.
   Features:
     - Update reminder: when you join a game and this mod release comes with a newer companion app
       than the one you last confirmed, you get a chat message and a small window with the download
