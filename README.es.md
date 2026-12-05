@@ -107,6 +107,13 @@ casilla puede activarse sin que aparezca nada.
 | Botón «Get the mod» | bajo la tarjeta | sí |
 | Cronómetro | — | tiempo de la partida |
 
+Cuando una versión del mod trae una app complementaria más nueva, al entrar en una
+partida verás un mensaje en el chat y una ventanita con el enlace de descarga. Pulsa
+«Listo, ya la actualicé» para no recibir más avisos en esa partida hasta la siguiente
+versión de la app (la confirmación se guarda en cada partida, así que se pregunta una vez
+por partida), o desactívalo en todas con el ajuste «Recordarme actualizar la app
+complementaria».
+
 Los ajustes son **por jugador**, así que en multijugador cada uno decide lo suyo.
 El intervalo de escritura es global, porque el temporizador es único para toda la
 partida.

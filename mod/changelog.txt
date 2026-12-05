@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.2
+Date: ????
+  Features:
+    - Update reminder: when you join a game and this mod release comes with a newer companion app
+      than the one you last confirmed, you get a chat message and a small window with the download
+      link. "Done, I've updated it" stops the reminder for that save until a later release brings a
+      newer app (the confirmation is stored in each save, so each save asks once); closing the
+      window just reminds you next time you enter that save. Turn it off everywhere with the new
+      per-player setting "Remind me to update the companion app".
+---------------------------------------------------------------------------------------------------
 Version: 0.6.1
 Date: 2026-12-05
   Features:

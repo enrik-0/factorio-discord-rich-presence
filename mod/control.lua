@@ -5,6 +5,7 @@
 -- allow sockets or HTTP, so the file is the only channel available.
 
 local collect = require("collect")
+local reminder = require("reminder")
 
 local SCHEMA = 2
 local OUTPUT_FILE = "discord-rp/state.json"
@@ -42,6 +43,7 @@ local function init_storage()
   storage.translations = storage.translations or {}
   storage.requested = storage.requested or {}
   storage.pending = storage.pending or {}
+  storage.app_ack = storage.app_ack or {}
   storage.session_start = nil -- inherited from 0.2.1; no longer stored
 end
 
@@ -242,6 +244,9 @@ local function register_timer()
   script.on_nth_tick(nil)
   local seconds = settings.global["drp-interval-seconds"].value
   script.on_nth_tick(seconds * 60, write_state)
+  -- Loading a save may not fire `on_player_joined_game`, so this polling
+  -- catches singleplayer loads. It acts at most once per join/load.
+  script.on_nth_tick(120, reminder.check_all)
 end
 
 --------------------------------------------------------------------------------
@@ -302,11 +307,15 @@ end)
 -- the game clock has advanced since they joined.
 script.on_event(defines.events.on_player_joined_game, function(event)
   session_start[event.player_index] = game.ticks_played
+  reminder.on_joined(game.get_player(event.player_index))
 end)
 
 script.on_event(defines.events.on_player_left_game, function(event)
   session_start[event.player_index] = nil
+  reminder.on_left(game.get_player(event.player_index))
 end)
+
+script.on_event(defines.events.on_gui_click, reminder.on_gui_click)
 
 --------------------------------------------------------------------------------
 -- Diagnostics

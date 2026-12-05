@@ -106,6 +106,12 @@ turned on without anything showing up.
 | "Get the mod" button | under the card | yes |
 | Timer | — | save playtime |
 
+When a mod release comes with a newer companion app, you get a chat message and a small
+window with the download link when you join a game. Click "Done, I've updated it" to stop
+it for that save until the next app release (the confirmation is stored in each save, so
+you'll be asked once per save), or turn it off everywhere with the "Remind me to update
+the companion app" setting.
+
 Settings are **per player**, so in multiplayer everyone decides their own. The write
 interval is global, because the timer is unique to the whole save.
 
