@@ -32,11 +32,13 @@ rompería el determinismo en multijugador. Así que:
    [Releases](https://github.com/enrik-0/factorio-discord-rich-presence/releases) y
    ejecútalo. Es un instalador sin firmar, así que Windows puede avisar con
    *"Windows protegió su PC"*: pulsa **Más información → Ejecutar de todas formas**.
-2. Elige cómo configurar Steam:
-   - **Automático** (recomendado): el instalador pone las opciones de lanzamiento
-     de Factorio por ti. Se abre al lanzar el juego y se cierra con él.
-   - **Manual**: el instalador te enseña la línea completa para pegarla tú mismo en
-     Steam → Factorio → Propiedades → Opciones de lanzamiento.
+2. Elige cómo juegas a Factorio:
+   - **Con Steam, automático** (recomendado): el instalador pone las opciones de
+     lanzamiento de Factorio por ti. La aplicación se abre al lanzar el juego y se cierra
+     con él.
+   - **Con Steam, manual**: el instalador te enseña la línea completa para pegarla tú
+     mismo en Steam → Factorio → Propiedades → Opciones de lanzamiento.
+   - **Sin Steam**: mira [Instalación sin Steam](#instalación-sin-steam).
 3. Instala el mod «Discord Rich Presence» desde el
    [Mod Portal](https://mods.factorio.com/mod/discord-rich-presence) o desde el
    propio juego, en *Mods*. Sin él, la aplicación sigue funcionando en modo
@@ -50,6 +52,30 @@ puesto en las opciones de lanzamiento de Steam, sin tocar el resto de tus opcion
 
 Dentro del juego, `/drp-debug` imprime los datos que está publicando el mod, para
 contrastarlos con el árbol de tecnologías.
+
+## Instalación sin Steam
+
+Si juegas al Factorio que descargaste de factorio.com (instalador o zip portable),
+ejecuta el mismo instalador y elige **Sin Steam**. No toca Steam: añade la aplicación al
+inicio de Windows y la arranca en el momento, en la bandeja del sistema. A partir de ahí
+la aplicación espera en silencio, publica mientras Factorio está abierto y limpia tu
+tarjeta cuando lo cierras. Puedes desactivar «Iniciar con Windows» desde el menú de la
+bandeja.
+
+La aplicación encuentra sola la carpeta de datos de Factorio, se haya instalado como se
+haya instalado:
+
+- **Versión con instalador**: `%APPDATA%\Factorio`, como siempre.
+- **Versión portable (zip)**: la aplicación lee la configuración del propio juego
+  (`config-path.cfg` y `config.ini` junto a él, o la opción `--config` de la línea de
+  comandos del juego), así que sigue los datos allá donde los hayas puesto, incluso en un
+  pendrive. Vuelve a mirar cada vez que arranca el juego.
+- Para forzar una carpeta, pon `factorio_data_dir` en `config.toml`; manda sobre todo lo
+  demás.
+
+`factorio-discord-rp --check` muestra qué carpeta ha encontrado y por qué. Instala el mod
+como siempre: en una instalación portable, ponlo en la carpeta `mods` del propio juego (o
+instálalo desde el menú *Mods* del juego).
 
 ## Instalación (Linux)
 

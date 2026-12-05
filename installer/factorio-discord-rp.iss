@@ -56,11 +56,13 @@ spanish.FinishedLabel=¡Listo! [name] ya está instalado.%n%nSólo te falta el m
 ; Todo lo que el propio [Code] muestra en pantalla vive aquí, con las dos
 ; variantes exigidas por Inno cuando hay más de un idioma declarado.
 [CustomMessages]
-english.HowCaption=How to set up Steam
-english.HowDescription=Automatic or manual?
+english.HowCaption=How do you play Factorio?
+english.HowDescription=Through Steam or not?
 english.HowSubtext=Pick one. You can change it later by running this installer again.
-english.OptAuto=Automatic (recommended)
-english.OptManual=Manual
+english.OptAuto=Steam, set up automatically (recommended)
+english.OptManual=Steam, I'll set it up myself
+english.OptNoSteam=Without Steam (the app starts with Windows and waits for the game)
+english.LaunchTray=Start the app now, so it's ready when you launch Factorio
 english.CommandCaption=One last step
 english.CommandDescription=Paste this line into Factorio's launch options.
 english.CopyButton=Copy to clipboard
@@ -74,11 +76,13 @@ english.UninstallCloseSteamAsk=To remove it from the launch options I need to cl
 english.UninstallLeftover=The app is still in Factorio's launch options, in Steam.%n%nRemove it yourself when you get a chance: right-click Factorio > Properties > Launch Options. Otherwise, Steam won't be able to start the game.
 english.OpenModPage=Open the mod's page to install it
 
-spanish.HowCaption=Cómo configurar Steam
-spanish.HowDescription=¿Automático o manual?
+spanish.HowCaption=¿Cómo juegas a Factorio?
+spanish.HowDescription=¿Con Steam o sin él?
 spanish.HowSubtext=Elige una opción. Podrás cambiarla volviendo a ejecutar este instalador.
-spanish.OptAuto=Automático (recomendado)
-spanish.OptManual=Manual
+spanish.OptAuto=Con Steam, configurado automáticamente (recomendado)
+spanish.OptManual=Con Steam, lo configuro yo
+spanish.OptNoSteam=Sin Steam (la aplicación arranca con Windows y espera al juego)
+spanish.LaunchTray=Iniciar la aplicación ahora, para que esté lista cuando abras Factorio
 spanish.CommandCaption=Un último paso
 spanish.CommandDescription=Pega esta línea en las opciones de lanzamiento de Factorio.
 spanish.CopyButton=Copiar al portapapeles
@@ -105,11 +109,15 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#AppUserModelId}"; ValueTy
 
 [Run]
 Filename: "{#ModUrl}"; Description: "{cm:OpenModPage}"; Flags: shellexec postinstall skipifsilent
+; Without Steam nothing launches the app, so it's started here in tray mode
+; (and from then on by the Windows startup entry that --autostart on created).
+Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Description: "{cm:LaunchTray}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: IsWithoutSteam
 
 [Code]
 const
   ModeAuto = 0;
   ModeManual = 1;
+  ModeNoSteam = 2;
 
 var
   HowPage: TInputOptionWizardPage;
@@ -121,6 +129,12 @@ var
   NeedManual: Boolean;
   // Por qué no se pudo configurar Steam solo (vacío si se eligió lo manual).
   ManualReason: String;
+
+// True when "Without Steam" was picked (also the [Run] entry's condition).
+function IsWithoutSteam: Boolean;
+begin
+  Result := HowPage.SelectedValueIndex = ModeNoSteam;
+end;
 
 function AppPath: String;
 begin
@@ -161,6 +175,7 @@ begin
     True, False);
   HowPage.Add(CustomMessage('OptAuto'));
   HowPage.Add(CustomMessage('OptManual'));
+  HowPage.Add(CustomMessage('OptNoSteam'));
   HowPage.SelectedValueIndex := ModeAuto;
 
   // Se coloca tras la instalación de los archivos y sólo aparece si hace falta.
@@ -278,9 +293,13 @@ begin
   if CurStep <> ssPostInstall then
     Exit;
 
-  // El autoarranque no se ofrece como opción propia; queda siempre desactivado
-  // (una reinstalación sobre una versión que sí lo tuviera lo apaga también).
-  RunApp('--autostart off');
+  // Steam launches the app together with the game, so it must not also start
+  // with Windows. Without Steam it's the opposite: it starts with Windows and
+  // waits for the game to appear. (A reinstall switches it either way.)
+  if IsWithoutSteam then
+    RunApp('--autostart on')
+  else
+    RunApp('--autostart off');
 
   case HowPage.SelectedValueIndex of
     ModeAuto:
@@ -290,6 +309,7 @@ begin
         NeedManual := True;
         ManualReason := '';
       end;
+    // Without Steam: Steam isn't touched at all.
   end;
 end;
 

@@ -11,7 +11,8 @@
 application_id = ""
 
 # Ruta a la carpeta de datos de Factorio (la que contiene script-output,
-# saves y factorio-current.log). Vacío = detección automática.
+# saves y factorio-current.log). Vacío = detección automática, que también
+# encuentra las instalaciones portables. Si lo pones, manda sobre todo lo demás.
 factorio_data_dir = ""
 
 # Clave del asset de Rich Presence. Se usa donde no hay dibujo propio (planetas

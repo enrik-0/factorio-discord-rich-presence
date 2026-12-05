@@ -32,11 +32,12 @@ determinism in multiplayer. So:
    [Releases](https://github.com/enrik-0/factorio-discord-rich-presence/releases) and
    run it. It's an unsigned installer, so Windows may warn with
    *"Windows protected your PC"*: click **More info → Run anyway**.
-2. Choose how to set up Steam:
-   - **Automatic** (recommended): the installer sets Factorio's launch options for you.
-     It opens when you launch the game and closes with it.
-   - **Manual**: the installer shows you the full line to paste yourself into
+2. Choose how you play Factorio:
+   - **Steam, automatic** (recommended): the installer sets Factorio's launch options
+     for you. The app opens when you launch the game and closes with it.
+   - **Steam, manual**: the installer shows you the full line to paste yourself into
      Steam → Factorio → Properties → Launch Options.
+   - **Without Steam**: see [Installation without Steam](#installation-without-steam).
 3. Install the «Discord Rich Presence» mod from the
    [Mod Portal](https://mods.factorio.com/mod/discord-rich-presence) or from the game
    itself, under *Mods*. Without it, the app still works in degraded mode: it publishes
@@ -49,6 +50,28 @@ launch options, without touching the rest of your options.
 
 In-game, `/drp-debug` prints the data the mod is publishing, to check it against the
 technology tree.
+
+## Installation without Steam
+
+If you play the Factorio you downloaded from factorio.com (installer or portable zip),
+run the same installer and pick **Without Steam**. It doesn't touch Steam: it adds the
+app to Windows startup and starts it right away, in the system tray. From then on the
+app waits quietly, publishes while Factorio is open and clears your card when you close
+it. You can turn "Start with Windows" off from the tray menu.
+
+The app finds Factorio's data folder by itself, whichever way it's installed:
+
+- **Installer version**: `%APPDATA%\Factorio`, as usual.
+- **Portable (zip) version**: the app reads the game's own configuration
+  (`config-path.cfg` and `config.ini` next to it, or the `--config` option of the game's
+  command line), so it follows the data wherever you put it, even on a USB drive. It
+  looks again every time the game starts.
+- To force a folder, set `factorio_data_dir` in `config.toml`; it wins over everything
+  else.
+
+`factorio-discord-rp --check` shows which folder it found and why. Install the mod as
+usual: in a portable install, put it in the game's own `mods` folder (or install it from
+the game's *Mods* menu).
 
 ## Installation (Linux)
 
