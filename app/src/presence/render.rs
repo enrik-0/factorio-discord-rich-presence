@@ -59,6 +59,16 @@ pub fn render(state: &GameState, config: &Config) -> Option<ActivitySpec> {
         spec.buttons = vec![(GET_MOD_LABEL.into(), MOD_PORTAL_URL.into())];
     }
 
+    // Like everything else, the mod's checkbox decides in the automatic
+    // layout, and the templates decide in template mode.
+    let get_mod_button = match &config.templates {
+        Some(templates) => templates.get_mod_button,
+        None => state.display().get_mod_button,
+    };
+    if get_mod_button {
+        spec.buttons = vec![(GET_MOD_LABEL.into(), MOD_PORTAL_URL.into())];
+    }
+
     Some(spec)
 }
 
