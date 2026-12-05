@@ -19,15 +19,12 @@ mod notify;
 mod paths;
 mod presence;
 mod run;
-// Steam configuration (registry, VDF, Win32 clipboard) is Windows-specific;
-// on Linux, "minimum viable" means going without it for now (see the port plan).
-#[cfg(windows)]
 mod setup;
 mod sources;
 mod status;
 mod update;
-// tray-icon needs GTK on Linux (see app/Cargo.toml); "minimum viable" on that
-// platform runs in console/file mode, with no tray icon.
+// tray-icon needs GTK on Linux (see app/Cargo.toml): on that platform the app
+// runs in console/file mode, with no tray icon.
 #[cfg(windows)]
 mod tray;
 
@@ -49,9 +46,10 @@ Discord Rich Presence for Factorio 2.0+
 
 USAGE:
     factorio-discord-rp [OPTIONS]
-    factorio-discord-rp [OPTIONS] <factorio.exe> [GAME ARGUMENTS...]
+    factorio-discord-rp [OPTIONS] <factorio executable> [GAME ARGUMENTS...]
 
-With no options it starts in the system tray.
+With no options it starts in the system tray (on Linux there's no tray icon yet:
+it runs quietly in the background).
 
 With the game's path it acts as a launcher: it starts Factorio, publishes
 while it stays open, and closes with it. Everything after the path belongs
@@ -78,7 +76,7 @@ STEAM SETUP (used by the installer, also usable by hand):
     --restart-steam    Reopens it afterwards, if the app closed it
     --print-command    Prints just the launch line
     --copy-command     Copies the launch line to the clipboard
-    --autostart on|off Turns starting with Windows on or off
+    --autostart on|off Turns starting with the system session on or off
 
 Exit codes for --apply and --uninstall: 0 done, 10 Steam is open, 11 Steam or
 Factorio not found, 12 could not read or write the configuration.
@@ -268,7 +266,6 @@ fn main() -> Result<()> {
 
 /// Steam-configuration modes: they do their job, print, and exit with the
 /// matching code (0, 10, 11, 12, or 1; see `setup::Failure`).
-#[cfg(windows)]
 fn run_setup(args: &Args) -> Result<()> {
     use setup::Action;
 
@@ -295,18 +292,6 @@ fn run_setup(args: &Args) -> Result<()> {
         std::process::exit(failure.exit_code());
     }
     Ok(())
-}
-
-/// On Linux/macOS there's no Steam or Windows-registry integration yet (out
-/// of scope for the "minimum viable" port): this warns clearly instead of
-/// failing to compile or half-simulating something.
-#[cfg(unix)]
-fn run_setup(_args: &Args) -> Result<()> {
-    eprintln!(
-        "error: --setup/--apply/--uninstall/--print-command/--copy-command/--autostart \
-         are only supported on Windows for now."
-    );
-    std::process::exit(1);
 }
 
 /// Resident tray, e.g. the one from autostart. Only one per session.
@@ -364,6 +349,12 @@ fn run_as_resident(config: Config, _log_path: Option<PathBuf>, exit_with_game: b
 
 /// Starts the game without waiting for it. Dropping the `Child` doesn't stop it.
 ///
+/// A thread does wait for it, though, only to collect its exit status. On
+/// Unix a child nobody waits for stays in the process table as a zombie when
+/// it exits, still with the game's name, and the app would believe Factorio
+/// is open for as long as it runs: the Discord card would never be cleared
+/// and the launcher would never close.
+///
 /// The working directory isn't set: it's whatever Steam has prepared for
 /// this app, and the game must inherit it just as if Steam had launched it.
 ///
@@ -375,13 +366,16 @@ fn spawn_game(game: &GameCommand) -> Result<()> {
     use std::process::Stdio;
 
     info!(game = %game.exe.display(), arguments = game.args.len(), "launching Factorio");
-    std::process::Command::new(&game.exe)
+    let mut child = std::process::Command::new(&game.exe)
         .args(&game.args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .with_context(|| format!("could not launch {}", game.exe.display()))?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
     Ok(())
 }
 

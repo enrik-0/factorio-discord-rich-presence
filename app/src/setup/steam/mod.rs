@@ -1,35 +1,51 @@
 //! Steam and user configuration location.
 //!
-//! The Windows registry (`HKCU\Software\Valve\Steam`) is read instead of assuming
-//! `C:\Program Files (x86)\Steam`: Steam can be on another drive, and the active
-//! user can only be known by asking it directly (`userdata` contains a folder
-//! for every account that has ever logged in on this machine).
+//! The platform-specific part (how to find Steam, whether it's running, how to
+//! close and start it) lives in `windows.rs` and `linux.rs`. What's here is
+//! shared: the `Steam` description, the `userdata` layout, and the parsing of
+//! Steam's own VDF files, which are the same on every platform.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Context, Result};
-use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+use anyhow::{bail, Result};
 
 use super::vdf::unescape;
+
+#[cfg(unix)]
+mod linux;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(unix)]
+use linux as platform;
+#[cfg(windows)]
+use windows as platform;
+
+pub use platform::{is_running, locate};
 
 /// Factorio's identifier on Steam.
 pub const FACTORIO_APP_ID: &str = "427520";
 
+/// Flatpak application id of Steam.
+pub const FLATPAK_ID: &str = "com.valvesoftware.Steam";
+
 /// A SteamID64 minus this gives the account id that names the `userdata` folders.
 const STEAM_ID64_BASE: u64 = 76_561_197_960_265_728;
-
-const STEAM_PROCESS: &str = "steam.exe";
 
 #[derive(Debug, Clone)]
 pub struct Steam {
     pub root: PathBuf,
+    /// What runs Steam. On Linux it may be just `steam` (looked up in `PATH`).
     pub exe: PathBuf,
     pub account: u32,
+    /// Steam installed as a Flatpak: it runs inside a sandbox that doesn't see
+    /// the whole home directory.
+    pub flatpak: bool,
 }
 
 impl Steam {
-    /// `userdata\<account>\config\localconfig.vdf`, where the launch options live.
+    /// `userdata/<account>/config/localconfig.vdf`, where the launch options live.
     pub fn localconfig(&self) -> PathBuf {
         self.root
             .join("userdata")
@@ -53,13 +69,10 @@ impl Steam {
 
     /// Asks Steam to close and waits for the process to disappear.
     ///
-    /// `steam.exe -shutdown` is the orderly way: Steam saves its state (and its
+    /// `steam -shutdown` is the orderly way: Steam saves its state (and its
     /// `localconfig.vdf`) before exiting. Killing the process would lose changes.
     pub fn shutdown(&self, timeout: Duration) -> Result<()> {
-        std::process::Command::new(&self.exe)
-            .arg("-shutdown")
-            .spawn()
-            .with_context(|| format!("could not run {}", self.exe.display()))?;
+        platform::request_shutdown(self)?;
 
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
@@ -73,39 +86,18 @@ impl Steam {
 
     /// Starts Steam without waiting for it.
     pub fn start(&self) -> Result<()> {
-        std::process::Command::new(&self.exe)
-            .spawn()
-            .with_context(|| format!("could not start {}", self.exe.display()))?;
-        Ok(())
+        platform::start(self)
     }
 }
 
-/// Locates Steam and the active account.
-pub fn locate() -> Result<Steam> {
-    let root = registry::read_string(r"Software\Valve\Steam", "SteamPath")
-        .map(|path| PathBuf::from(path.replace('/', "\\")))
-        .filter(|path| path.is_dir())
-        .context("Steam not found: HKCU\\Software\\Valve\\Steam\\SteamPath is missing")?;
-
-    let exe = registry::read_string(r"Software\Valve\Steam", "SteamExe")
-        .map(|path| PathBuf::from(path.replace('/', "\\")))
-        .filter(|path| path.is_file())
-        .unwrap_or_else(|| root.join("steam.exe"));
-
-    let account = active_account(&root)?;
-    Ok(Steam { root, exe, account })
-}
-
 /// Account with the session logged in. In order of reliability:
-/// 1. registry `ActiveUser` (only valid while Steam is open: when cold it
-///    is 0, which is discarded here);
+/// 1. `hint`, what the platform knows (the registry on Windows, only valid
+///    while Steam is open: when cold it is 0, which is discarded here);
 /// 2. the one in `loginusers.vdf` — see [`parse_active_account`];
 /// 3. the only `userdata` folder, if there is just one.
-fn active_account(root: &Path) -> Result<u32> {
-    if let Some(user) = registry::read_dword(r"Software\Valve\Steam\ActiveProcess", "ActiveUser") {
-        if user != 0 {
-            return Ok(user);
-        }
+fn active_account(root: &Path, hint: Option<u32>) -> Result<u32> {
+    if let Some(user) = hint.filter(|user| *user != 0) {
+        return Ok(user);
     }
 
     if let Ok(text) = std::fs::read_to_string(root.join("config").join("loginusers.vdf")) {
@@ -124,18 +116,6 @@ fn active_account(root: &Path) -> Result<u32> {
         (Some(only), None) => Ok(only),
         _ => bail!("could not determine which Steam account is active"),
     }
-}
-
-/// Is there a Steam process running?
-pub fn is_running() -> bool {
-    let mut system = System::new();
-    system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-    system.processes().values().any(|process| {
-        process
-            .name()
-            .to_string_lossy()
-            .eq_ignore_ascii_case(STEAM_PROCESS)
-    })
 }
 
 //------------------------------------------------------------------------------
@@ -210,79 +190,6 @@ pub fn parse_active_account(text: &str) -> Option<u32> {
         .and_then(|account| u32::try_from(account).ok())
 }
 
-//------------------------------------------------------------------------------
-// Windows registry
-//------------------------------------------------------------------------------
-
-mod registry {
-    use windows_sys::Win32::System::Registry::{
-        RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
-    };
-
-    fn wide(text: &str) -> Vec<u16> {
-        text.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-
-    pub fn read_string(subkey: &str, name: &str) -> Option<String> {
-        let (subkey, name) = (wide(subkey), wide(name));
-        let mut size: u32 = 0;
-
-        // First call: just asks how many bytes are needed.
-        let status = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                subkey.as_ptr(),
-                name.as_ptr(),
-                RRF_RT_REG_SZ,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                &mut size,
-            )
-        };
-        if status != 0 || size == 0 {
-            return None;
-        }
-
-        let mut buffer = vec![0u16; (size as usize).div_ceil(2)];
-        let status = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                subkey.as_ptr(),
-                name.as_ptr(),
-                RRF_RT_REG_SZ,
-                std::ptr::null_mut(),
-                buffer.as_mut_ptr().cast(),
-                &mut size,
-            )
-        };
-        if status != 0 {
-            return None;
-        }
-
-        let len = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
-        Some(String::from_utf16_lossy(&buffer[..len]))
-    }
-
-    pub fn read_dword(subkey: &str, name: &str) -> Option<u32> {
-        let (subkey, name) = (wide(subkey), wide(name));
-        let mut value: u32 = 0;
-        let mut size = std::mem::size_of::<u32>() as u32;
-
-        let status = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                subkey.as_ptr(),
-                name.as_ptr(),
-                RRF_RT_REG_DWORD,
-                std::ptr::null_mut(),
-                (&mut value as *mut u32).cast(),
-                &mut size,
-            )
-        };
-        (status == 0).then_some(value)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,13 +251,18 @@ mod tests {
     #[test]
     fn localconfig_path_comes_from_the_account() {
         let steam = Steam {
-            root: PathBuf::from(r"C:\Steam"),
-            exe: PathBuf::from(r"C:\Steam\steam.exe"),
+            root: PathBuf::from("steam-root"),
+            exe: PathBuf::from("steam"),
             account: 275_875_734,
+            flatpak: false,
         };
         assert_eq!(
             steam.localconfig(),
-            PathBuf::from(r"C:\Steam\userdata\275875734\config\localconfig.vdf")
+            PathBuf::from("steam-root")
+                .join("userdata")
+                .join("275875734")
+                .join("config")
+                .join("localconfig.vdf")
         );
     }
 }

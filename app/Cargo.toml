@@ -22,11 +22,10 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 ureq = "3.5.2"
 
-# The registry, clipboard, console window, and tray icon (tray-icon/muda need
-# GTK on Linux, which this project doesn't commit to having available) are
-# Windows-specific; other platforms don't even need to resolve these crates.
-# The "minimum viable" version on Linux runs in console mode (--console), with
-# no tray.
+# The registry, Win32 clipboard, console window, and tray icon are
+# Windows-specific; other platforms don't even need to resolve these crates
+# (tray-icon/muda need GTK on Linux, which this project doesn't commit to
+# having available). On Linux the app runs with no tray icon.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
