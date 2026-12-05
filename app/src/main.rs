@@ -13,6 +13,8 @@ mod lifetime;
 mod logging;
 mod merge;
 mod model;
+#[cfg(windows)]
+mod notify;
 mod paths;
 mod presence;
 mod run;
@@ -22,6 +24,7 @@ mod run;
 mod setup;
 mod sources;
 mod status;
+mod update;
 // tray-icon needs GTK on Linux (see app/Cargo.toml); "minimum viable" on that
 // platform runs in console/file mode, with no tray icon.
 #[cfg(windows)]
@@ -255,6 +258,7 @@ fn main() -> Result<()> {
         Mode::Selftest => run_selftest(&config),
         Mode::Console => {
             let shared = Arc::new(Shared::default());
+            update::spawn_check(&config, &shared);
             run::run(&config, &shared, false)
         }
         Mode::Tray => run_resident(config, log_path),
@@ -353,6 +357,7 @@ fn run_as_resident(config: Config, log_path: Option<PathBuf>, exit_with_game: bo
 #[cfg(unix)]
 fn run_as_resident(config: Config, _log_path: Option<PathBuf>, exit_with_game: bool) -> Result<()> {
     let shared = Arc::new(Shared::default());
+    update::spawn_check(&config, &shared);
     run::run(&config, &shared, exit_with_game)
 }
 
@@ -398,6 +403,15 @@ fn hide_console() {
 #[cfg(unix)]
 fn hide_console() {}
 
+/// Opens a web page in the default browser, without flashing a console window
+/// (which `cmd /C start` would do from the tray).
+#[cfg(windows)]
+pub fn open_url(url: &str) {
+    let _ = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn();
+}
+
 /// Checks what can be checked without depending on Discord or Factorio.
 fn run_check(config: &Config) -> Result<()> {
     match config.application_id() {
@@ -430,6 +444,7 @@ fn run_check(config: &Config) -> Result<()> {
         Ok(dir) => println!("App data           {}", dir.display()),
         Err(err) => println!("App data           NOT AVAILABLE\n  {err}"),
     }
+    println!("Version            {}", update::describe_for_check(config));
     println!(
         "Autostart          {}",
         if autostart::is_enabled() {
@@ -461,6 +476,10 @@ fn run_selftest(config: &Config) -> Result<()> {
         small_text: None,
         start_timestamp: Some(unix_now() - playtime_secs),
         party: None,
+        buttons: vec![(
+            crate::presence::render::GET_MOD_LABEL.into(),
+            crate::presence::render::MOD_PORTAL_URL.into(),
+        )],
     };
 
     info!("publishing test activity; Ctrl+C to quit");

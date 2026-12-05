@@ -103,6 +103,7 @@ casilla puede activarse sin que aparezca nada.
 | Un jugador / multijugador | al pasar el ratón | sí |
 | Mi nombre de jugador | al pasar el ratón | no |
 | Dirección del servidor | al pasar el ratón | **no** |
+| Botón «Get the mod» | bajo la tarjeta | sí |
 | Cronómetro | — | tiempo de la partida |
 
 Los ajustes son **por jugador**, así que en multijugador cada uno decide lo suyo.
@@ -125,6 +126,12 @@ del mod *y* en `config.toml`. Es el único campo que expone algo de fuera de la
 partida, así que la aplicación mantiene un veto por encima del mod.
 
 El resto se controla desde los ajustes del mod, dentro del juego.
+
+**Comprobación de actualizaciones.** Una vez al día la aplicación pregunta a GitHub
+(`api.github.com`) si hay una versión nueva y, si la hay, lo avisa en el menú del icono de
+la bandeja (y en el registro). No se envía nada sobre ti ni sobre tu partida: es una simple
+petición de la lista de versiones publicadas. Se desactiva con `check_updates = false` en
+`config.toml`.
 
 ## Licencia
 

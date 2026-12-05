@@ -152,6 +152,7 @@ local function build_display(settings)
     mode = settings["drp-show-mode"].value,
     player_name = settings["drp-show-player-name"].value,
     server = settings["drp-show-server"].value,
+    get_mod_button = settings["drp-show-get-mod-button"].value,
     timer = settings["drp-timer"].value,
   }
 end

@@ -53,6 +53,8 @@ pub struct Config {
     pub privacy: Privacy,
     /// Advanced mode. Absent = automatic layout based on the mod's settings.
     pub templates: Option<Templates>,
+    /// Ask GitHub once a day whether a newer version of the app exists.
+    pub check_updates: bool,
 }
 
 /// How the data is laid out across the few slots the Discord card offers.
@@ -65,6 +67,9 @@ pub struct Templates {
     pub state: String,
     /// Icon tooltip.
     pub large_text: String,
+    /// "Get the mod" button. In template mode the mod's checkbox is ignored
+    /// like all the others, so it's decided here.
+    pub get_mod_button: bool,
     pub fallback: Fallback,
 }
 
@@ -83,6 +88,7 @@ impl Default for Templates {
             state: "Researching {research} ({research_pct}%)".into(),
             // Without a small icon, the game mode takes refuge in this tooltip.
             large_text: "{planet} · {tech_done}/{tech_total} technologies · {mode}".into(),
+            get_mod_button: true,
             fallback: Fallback::default(),
         }
     }
@@ -113,6 +119,7 @@ impl Default for Config {
             large_image: "factorio".into(),
             privacy: Privacy::default(),
             templates: None,
+            check_updates: true,
         }
     }
 }

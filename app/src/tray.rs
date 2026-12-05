@@ -31,6 +31,7 @@ pub fn run(
     exit_with_game: bool,
 ) -> Result<()> {
     let shared = Arc::new(Shared::default());
+    crate::update::spawn_check(&config, &shared);
 
     // Watching can't live here: this thread stays busy handling messages.
     let worker = {
@@ -57,6 +58,8 @@ pub fn run(
         CheckMenuItem::new("Start with Windows", true, autostart::is_enabled(), None);
     let log_item = MenuItem::new("Open log", log_path.is_some(), None);
     let quit_item = MenuItem::new("Exit", true, None);
+    // Only added to the menu once the update check finds a newer version.
+    let update_item = MenuItem::new("", true, None);
 
     menu.append_items(&[
         &status_item,
@@ -69,7 +72,9 @@ pub fn run(
     .context("could not build the tray menu")?;
 
     let tray = TrayIconBuilder::new()
-        .with_menu(Box::new(menu))
+        // `Menu` is a handle: the clone is the same menu, kept to add the
+        // update entry later.
+        .with_menu(Box::new(menu.clone()))
         .with_tooltip("Factorio Discord Rich Presence")
         .with_icon(build_icon()?)
         .build()
@@ -80,6 +85,8 @@ pub fn run(
     pump_messages(
         &tray,
         &shared,
+        &menu,
+        &update_item,
         &status_item,
         &autostart_item,
         &log_item,
@@ -97,6 +104,8 @@ pub fn run(
 fn pump_messages(
     tray: &TrayIcon,
     shared: &Shared,
+    menu: &Menu,
+    update_item: &MenuItem,
     status_item: &MenuItem,
     autostart_item: &CheckMenuItem,
     log_item: &MenuItem,
@@ -105,6 +114,7 @@ fn pump_messages(
 ) {
     let menu_channel = MenuEvent::receiver();
     let mut last_tooltip = String::new();
+    let mut update_url: Option<String> = None;
 
     loop {
         if !windows::pump_once(REFRESH) {
@@ -128,6 +138,10 @@ fn pump_messages(
                     // Undo the check mark so it doesn't lie about the real state.
                     autostart_item.set_checked(!wanted);
                 }
+            } else if event.id == *update_item.id() {
+                if let Some(url) = &update_url {
+                    crate::open_url(url);
+                }
             } else if event.id == *log_item.id() {
                 if let Some(path) = log_path {
                     windows::open_in_explorer(path);
@@ -136,6 +150,20 @@ fn pump_messages(
         }
 
         let status = shared.snapshot();
+
+        if update_url.is_none() {
+            if let Some(update) = &status.update {
+                update_item.set_text(format!("Update available: v{} → Download", update.version));
+                let added = menu
+                    .insert(update_item, 0)
+                    .and_then(|()| menu.insert(&PredefinedMenuItem::separator(), 1));
+                if let Err(err) = added {
+                    warn!(%err, "could not add the update entry to the menu");
+                }
+                update_url = Some(update.url.clone());
+            }
+        }
+
         let tooltip = status.tooltip();
         if tooltip != last_tooltip {
             let _ = tray.set_tooltip(Some(&tooltip));
