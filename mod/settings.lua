@@ -29,6 +29,7 @@ data:extend({
     order = "aa",
   },
   toggle("drp-enabled", "ab", true),
+  toggle("drp-app-update-reminder", "ac", true),
 
   -- Line 1: game identity.
   toggle("drp-show-save", "ba", true),

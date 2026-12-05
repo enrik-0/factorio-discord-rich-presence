@@ -26,6 +26,17 @@ jobs:
             exit 1
           fi
 
+      # The update reminder points players at this app version: it must be
+      # the one the workspace builds at this tag.
+      - name: Check that COMPANION_APP_VERSION matches the workspace version
+        run: |
+          APP_VERSION="$(sed -nE 's/^[[:space:]]*COMPANION_APP_VERSION = "([^"]+)".*/\1/p' mod/app_version.lua | head -n1)"
+          CARGO_VERSION="$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version = "([^"]+)".*/\1/p' Cargo.toml | head -n1)"
+          if [[ -z "$APP_VERSION" || -z "$CARGO_VERSION" || "$APP_VERSION" != "$CARGO_VERSION" ]]; then
+            echo "::error::COMPANION_APP_VERSION in mod/app_version.lua (${APP_VERSION:-not found}) does not match the workspace version in Cargo.toml (${CARGO_VERSION:-not found})"
+            exit 1
+          fi
+
       # Valida info.json y el changelog, y genera dist/<nombre>_<version>.zip.
       - name: Package
         run: python3 scripts/package_mod.py
