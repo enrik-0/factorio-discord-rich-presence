@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.2
-Date: ????
+Date: 2026-12-05
   Features:
     - Update reminder: when you join a game and this mod release comes with a newer companion app
       than the one you last confirmed, you get a chat message and a small window with the download
