@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
 use crate::datadir::GameProcess;
 
@@ -70,6 +70,11 @@ impl ProcessWatcher {
             .processes()
             .iter()
             .filter(|(_, process)| {
+                // A zombie (exited, not yet collected by its parent) keeps its
+                // name but isn't the game any more.
+                if process.status() == ProcessStatus::Zombie {
+                    return false;
+                }
                 let name = process.name().to_string_lossy().to_ascii_lowercase();
                 EXECUTABLES.iter().any(|candidate| name == *candidate)
             })

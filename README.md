@@ -23,8 +23,8 @@ determinism in multiplayer. So:
   pinned to one; the portal serves you whichever release matches your installed
   Factorio automatically.
 - On Windows, if you play Factorio through Steam, nothing else is needed: the installer
-  detects it on its own. Linux support is newer and more manual — see
-  [Installation (Linux)](#installation-linux) below.
+  detects it on its own. On Linux, Steam is set up with a command — see
+  [Installation (Linux)](#installation-linux) below (experimental).
 
 ## Installation (Windows)
 
@@ -75,32 +75,70 @@ the game's *Mods* menu).
 
 ## Installation (Linux)
 
-Linux support is newer and more manual than Windows: there's no installer, no automatic
-Steam configuration, and no system tray icon yet — the app just runs quietly in the
-background and logs to a file.
+The Linux version has no installer and no system tray icon yet: the app runs quietly in
+the background and writes its log to a file. Everything else, including setting up
+Steam, works from the command line.
+
+> **Experimental.** The Linux build is tested automatically on Linux against a simulated
+> Discord and simulated Steam configurations (native and Flatpak), but it hasn't been
+> tried on a real desktop with a real Steam yet. If something doesn't work for you, or if
+> it does, please say so in
+> [issue #13](https://github.com/enrik-0/factorio-discord-rich-presence/issues/13): it's
+> the one thing that can't be checked without a real Linux machine.
 
 1. Download `factorio-discord-rp-linux-x86_64-*.tar.gz` from
    [Releases](https://github.com/enrik-0/factorio-discord-rich-presence/releases) and
    extract it somewhere permanent. Make sure the binary is executable
    (`chmod +x factorio-discord-rp`).
-2. In Steam → Factorio → Properties → Launch Options, add:
+2. Set up Steam. With Steam **closed**, run:
+   ```
+   ./factorio-discord-rp --apply
+   ```
+   It finds your Steam (`~/.local/share/Steam`, `~/.steam/steam`, or the Flatpak one),
+   keeps a backup of `localconfig.vdf`, and puts this in Factorio's launch options,
+   leaving anything you already had there:
    ```
    "/path/to/factorio-discord-rp" %command%
    ```
-   (with the real path to wherever you extracted it). The app launches Factorio,
-   publishes while it stays open, and closes itself shortly after you close it.
+   Add `--close-steam --restart-steam` and the app closes Steam for you, makes the
+   change, and opens it again. `--dry-run` shows what would change without touching
+   anything, and `--setup` prints what was detected plus the line to paste by hand in
+   Steam → Factorio → Properties → Launch Options (it also copies it to the clipboard if
+   `wl-copy`, `xclip` or `xsel` is installed).
+
+   If Steam is a Flatpak, see [Steam as a Flatpak](#steam-as-a-flatpak) below.
 3. Install the «Discord Rich Presence» mod, same as above — from the
-   [Mod Portal](https://mods.factorio.com/mod/discord-rich-presence) or from the game
-   itself.
-4. Play. Check the card **from another Discord account**.
+   [Mod Portal](https://mods.factorio.com/mod/discord-rich-presence) or from the
+   game itself.
+4. Play. The app launches Factorio, publishes while it stays open, and closes itself
+   shortly after you close it. Check the card **from another Discord account**.
+
+Optional: `./factorio-discord-rp --autostart on` starts the app with your desktop
+session (an entry in `~/.config/autostart`) instead of with the game; `--autostart off`
+removes it. There's no icon to quit it from, so use `pkill factorio-discord-rp`.
 
 No Application ID setup is needed for normal use, same as on Windows. To stop using it,
-just remove that line from the launch options and delete the binary — there's nothing
-else installed anywhere.
+run `./factorio-discord-rp --uninstall` (with Steam closed; it removes only its own part
+of the launch options), `--autostart off` if you turned that on, and delete the binary.
 
 `factorio-discord-rp --check` from a terminal reports what it can find (paths,
 Application ID) without touching Discord; logs go to
 `~/.local/share/factorio-discord-rp/factorio-discord-rp.log`.
+
+### Steam as a Flatpak
+
+Flatpak Steam runs in a sandbox that can't see the app or Discord by default, so two
+permissions are needed (`--setup` and `--apply` print these with your real path):
+
+```
+flatpak override --user --filesystem=/path/to/the/folder:ro com.valvesoftware.Steam
+flatpak override --user --filesystem=xdg-run/discord-ipc-0 com.valvesoftware.Steam
+```
+
+If Discord is a Flatpak too, use `--filesystem=xdg-run/app/com.discordapp.Discord` for
+the second one. The first isn't needed if you keep the app inside
+`~/.var/app/com.valvesoftware.Steam`. This part is the most experimental: it depends on
+how the sandbox exposes Discord's socket, which may vary between setups.
 
 ## Mod settings
 

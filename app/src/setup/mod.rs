@@ -1,6 +1,6 @@
 //! Guided installation: sets up Steam without the user touching paths.
 //!
-//! The application acts as a launcher (`"…\factorio-discord-rp.exe" %command%`),
+//! The application acts as a launcher (`"…/factorio-discord-rp" %command%`),
 //! but pasting that line by hand is tedious. This module computes it with the
 //! real paths and, if allowed to, writes it into Steam's configuration.
 //!
@@ -19,7 +19,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 
 use crate::paths;
-use steam::{Steam, FACTORIO_APP_ID};
+use steam::{Steam, FACTORIO_APP_ID, FLATPAK_ID};
 
 /// How long to wait for Steam to finish closing.
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -145,6 +145,10 @@ pub fn report() -> Outcome {
         }
         Err(err) => println!("Steam:             not found ({err:#})"),
     }
+    if let Some(note) = steam::locate().ok().and_then(|s| flatpak_note(&s, &exe)) {
+        println!();
+        println!("{note}");
+    }
 
     let line = resolved_line()?;
     println!();
@@ -173,7 +177,32 @@ pub fn copy_command() -> Outcome {
     Ok(())
 }
 
-/// Enables or disables startup with Windows.
+/// What a Flatpak Steam needs so the launcher can work from inside its sandbox.
+///
+/// `None` for a native Steam. The commands are printed rather than run: they
+/// change the user's Flatpak permissions, which is their decision.
+fn flatpak_note(steam: &Steam, exe: &str) -> Option<String> {
+    if !steam.flatpak {
+        return None;
+    }
+    let dir = Path::new(exe)
+        .parent()
+        .map(|dir| dir.display().to_string())
+        .unwrap_or_default();
+    Some(format!(
+        "Steam is installed as a Flatpak, which runs in a sandbox. For the launcher to work\n\
+         from inside it, it must be able to see the app and Discord's socket:\n\
+         \n\
+         \x20 flatpak override --user --filesystem=\"{dir}\":ro {id}\n\
+         \x20 flatpak override --user --filesystem=xdg-run/discord-ipc-0 {id}\n\
+         \n\
+         (If Discord is a Flatpak too, use --filesystem=xdg-run/app/com.discordapp.Discord instead\n\
+         of the last one. Not needed if the app is inside ~/.var/app/{id}.)",
+        id = FLATPAK_ID,
+    ))
+}
+
+/// Enables or disables startup with the system session.
 pub fn set_autostart(enabled: bool) -> Outcome {
     crate::autostart::set_enabled(enabled)?;
     Ok(())
@@ -338,6 +367,12 @@ fn rewrite(steam: &Steam, exe: &str, action: Action) -> Outcome {
         "Factorio launch options: {}",
         plan.after.as_deref().unwrap_or("(no options)")
     );
+    if action == Action::Install {
+        if let Some(note) = flatpak_note(steam, exe) {
+            println!();
+            println!("{note}");
+        }
+    }
     Ok(())
 }
 
@@ -460,7 +495,12 @@ mod tests {
 
     #[test]
     fn the_backup_carries_the_stamp_in_its_name() {
-        let backup = backup_path(Path::new(r"C:\Steam\userdata\1\config\localconfig.vdf"));
+        let path = Path::new("steam")
+            .join("userdata")
+            .join("1")
+            .join("config")
+            .join("localconfig.vdf");
+        let backup = backup_path(&path);
         let name = backup.file_name().unwrap().to_string_lossy().into_owned();
         assert!(name.starts_with("localconfig.vdf.bak-"), "{name}");
     }

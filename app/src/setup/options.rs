@@ -23,9 +23,9 @@ fn find_ignore_case(haystack: &str, needle: &str) -> Option<usize> {
         .find(&needle.to_ascii_lowercase())
 }
 
-/// Name of the executable, used to recognize one of our launchers at a
-/// different path.
-const APP_FILE: &str = "factorio-discord-rp.exe";
+/// Names of the executable, used to recognize one of our launchers at a
+/// different path: it's `.exe` on Windows and has no extension on Linux.
+const APP_FILES: [&str; 2] = ["factorio-discord-rp.exe", "factorio-discord-rp"];
 
 /// Range of one of our launchers already present in the options, whatever
 /// its path: from the quote that opens its path up to right before
@@ -37,7 +37,13 @@ const APP_FILE: &str = "factorio-discord-rp.exe";
 /// inside another.
 fn find_previous_launcher(existing: &str) -> Option<(usize, usize)> {
     let lower = existing.to_ascii_lowercase();
-    let file = lower.find(&format!("{APP_FILE}\""))?;
+    // The name right before the closing quote; as `factorio-discord-rp"` also
+    // matches inside a longer name, it has to be preceded by a path separator.
+    let file = APP_FILES.iter().find_map(|name| {
+        let at = lower.find(&format!("{name}\""))?;
+        let before = lower[..at].chars().next_back()?;
+        matches!(before, '/' | '\\').then_some(at)
+    })?;
     let start = lower[..file].rfind('"')?;
     let command = lower.find(COMMAND)?;
     (command > start).then_some((start, command))
@@ -233,5 +239,57 @@ mod tests {
     fn a_path_with_spaces_and_accents_is_treated_the_same() {
         let exe = r"C:\Users\Ñandú Pérez\Mis Juegos\drp.exe";
         assert_eq!(uninstall(&install("%command%", exe), exe), "");
+    }
+
+    const LINUX_EXE: &str = "/home/villa/apps/factorio-discord-rp";
+
+    #[test]
+    fn a_linux_path_makes_the_simple_line() {
+        assert_eq!(
+            install("", LINUX_EXE),
+            "\"/home/villa/apps/factorio-discord-rp\" %command%"
+        );
+    }
+
+    #[test]
+    fn a_linux_launcher_at_another_path_is_replaced_keeping_the_users_options() {
+        let before = r#""/opt/old/factorio-discord-rp" --config x %command% -foo"#;
+        assert_eq!(
+            install(before, LINUX_EXE),
+            "\"/home/villa/apps/factorio-discord-rp\" %command% -foo"
+        );
+    }
+
+    #[test]
+    fn a_linux_launcher_is_removed_from_any_path() {
+        let before = r#"MANGOHUD=1 "/opt/old/factorio-discord-rp" --config x %command% -y"#;
+        assert_eq!(
+            uninstall(before, LINUX_EXE),
+            "MANGOHUD=1 %command% -y".to_string()
+        );
+    }
+
+    #[test]
+    fn linux_install_and_uninstall_round_trip() {
+        for original in ["", "%command% -x", "gamemoderun %command%"] {
+            let installed = install(original, LINUX_EXE);
+            let expected = if original == "%command%" {
+                ""
+            } else {
+                original
+            };
+            assert_eq!(uninstall(&installed, LINUX_EXE), expected, "{original:?}");
+        }
+    }
+
+    #[test]
+    fn a_longer_program_name_is_not_mistaken_for_our_launcher() {
+        // `not-factorio-discord-rp` isn't ours: it's preceded by a letter, not a separator.
+        let other = r#""/opt/not-factorio-discord-rp" %command%"#;
+        // It's left alone and ours goes in front of `%command%`, nested after it.
+        assert_eq!(
+            install(other, LINUX_EXE),
+            "\"/opt/not-factorio-discord-rp\" \"/home/villa/apps/factorio-discord-rp\" %command%"
+        );
     }
 }

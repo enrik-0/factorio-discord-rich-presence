@@ -23,8 +23,8 @@ rompería el determinismo en multijugador. Así que:
   en el Mod Portal va fijada a una; el propio Portal te sirve automáticamente la que
   corresponda a tu Factorio instalado.
 - En Windows, si juegas a Factorio desde Steam, no hace falta nada más: el instalador
-  lo detecta solo. El soporte en Linux es más nuevo y manual — ver
-  [Instalación (Linux)](#instalación-linux) más abajo.
+  lo detecta solo. En Linux, Steam se configura con un comando — ver
+  [Instalación (Linux)](#instalación-linux) más abajo (experimental).
 
 ## Instalación (Windows)
 
@@ -79,32 +79,72 @@ instálalo desde el menú *Mods* del juego).
 
 ## Instalación (Linux)
 
-El soporte en Linux es más nuevo y manual que en Windows: no hay instalador, ni
-configuración automática de Steam, ni icono en la bandeja del sistema todavía — la
-aplicación simplemente corre en segundo plano y deja el registro en un fichero.
+La versión de Linux no tiene instalador ni icono en la bandeja del sistema todavía: la
+aplicación corre en segundo plano y deja el registro en un fichero. Todo lo demás,
+incluida la configuración de Steam, se hace desde la línea de comandos.
+
+> **Experimental.** La versión de Linux se prueba automáticamente en Linux contra un
+> Discord simulado y configuraciones de Steam simuladas (nativa y Flatpak), pero todavía
+> no se ha probado en un escritorio real con un Steam real. Si algo no te funciona, o si
+> te funciona, cuéntalo en la
+> [issue #13](https://github.com/enrik-0/factorio-discord-rich-presence/issues/13): es lo
+> único que no se puede comprobar sin una máquina Linux real.
 
 1. Descarga `factorio-discord-rp-linux-x86_64-*.tar.gz` desde
    [Releases](https://github.com/enrik-0/factorio-discord-rich-presence/releases) y
    descomprímelo en un sitio permanente. Asegúrate de que el binario tiene permiso de
    ejecución (`chmod +x factorio-discord-rp`).
-2. En Steam → Factorio → Propiedades → Opciones de lanzamiento, añade:
+2. Configura Steam. Con Steam **cerrado**, ejecuta:
+   ```
+   ./factorio-discord-rp --apply
+   ```
+   Encuentra tu Steam (`~/.local/share/Steam`, `~/.steam/steam` o el de Flatpak), guarda
+   una copia de seguridad de `localconfig.vdf` y pone esto en las opciones de lanzamiento
+   de Factorio, respetando lo que ya hubiera:
    ```
    "/ruta/a/factorio-discord-rp" %command%
    ```
-   (con la ruta real de donde lo hayas descomprimido). La aplicación arranca Factorio,
-   publica mientras siga abierto y se cierra sola poco después de que lo cierres.
+   Con `--close-steam --restart-steam` la aplicación cierra Steam por ti, hace el cambio
+   y lo vuelve a abrir. `--dry-run` muestra qué cambiaría sin tocar nada, y `--setup`
+   imprime lo que ha detectado y la línea para pegar a mano en Steam → Factorio →
+   Propiedades → Opciones de lanzamiento (también la copia al portapapeles si tienes
+   `wl-copy`, `xclip` o `xsel`).
+
+   Si Steam es un Flatpak, mira [Steam como Flatpak](#steam-como-flatpak) más abajo.
 3. Instala el mod «Discord Rich Presence», igual que arriba — desde el
    [Mod Portal](https://mods.factorio.com/mod/discord-rich-presence) o desde el propio
    juego.
-4. Juega. Comprueba la tarjeta **desde otra cuenta de Discord**.
+4. Juega. La aplicación arranca Factorio, publica mientras siga abierto y se cierra sola
+   poco después de que lo cierres. Comprueba la tarjeta **desde otra cuenta de Discord**.
+
+Opcional: `./factorio-discord-rp --autostart on` arranca la aplicación con tu sesión de
+escritorio (una entrada en `~/.config/autostart`) en lugar de con el juego;
+`--autostart off` la quita. No hay icono desde el que cerrarla: usa
+`pkill factorio-discord-rp`.
 
 No hace falta configurar ningún Application ID para el uso normal, igual que en
-Windows. Para dejar de usarla, basta con quitar esa línea de las opciones de
-lanzamiento y borrar el binario — no queda nada más instalado en ningún sitio.
+Windows. Para dejar de usarla, ejecuta `./factorio-discord-rp --uninstall` (con Steam
+cerrado; quita solo su parte de las opciones de lanzamiento), `--autostart off` si lo
+activaste, y borra el binario.
 
 `factorio-discord-rp --check` desde una terminal informa de lo que encuentra (rutas,
-Application ID) sin tocar Discord; el registro queda en
+Application ID) sin tocar Discord; el registro va a
 `~/.local/share/factorio-discord-rp/factorio-discord-rp.log`.
+
+### Steam como Flatpak
+
+Steam en Flatpak corre en un sandbox que por defecto no ve ni la aplicación ni Discord,
+así que hacen falta dos permisos (`--setup` y `--apply` los imprimen con tu ruta real):
+
+```
+flatpak override --user --filesystem=/ruta/a/la/carpeta:ro com.valvesoftware.Steam
+flatpak override --user --filesystem=xdg-run/discord-ipc-0 com.valvesoftware.Steam
+```
+
+Si Discord también es Flatpak, usa `--filesystem=xdg-run/app/com.discordapp.Discord` en
+el segundo. El primero no hace falta si guardas la aplicación dentro de
+`~/.var/app/com.valvesoftware.Steam`. Esta parte es la más experimental: depende de cómo
+el sandbox exponga el socket de Discord, que puede variar entre configuraciones.
 
 ## Ajustes del mod
 
