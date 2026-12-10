@@ -4,8 +4,9 @@
 //! doesn't: without this, people stay on old versions without ever knowing.
 //!
 //! The check asks GitHub's Releases API at most once a day (the answer is
-//! cached in the app data folder), runs on its own thread with a short
-//! timeout, and fails silently: being offline must never affect the card.
+//! cached in the app data folder) and repeats it daily while the app keeps
+//! running. It runs on its own thread with a short timeout, and fails
+//! silently: being offline must never affect the card.
 //! It can be turned off with `check_updates = false` in `config.toml`.
 
 use std::path::{Path, PathBuf};
@@ -28,6 +29,12 @@ const TAG_PREFIX: &str = "app-v";
 /// How long a previous answer is trusted before asking GitHub again.
 const CACHE_TTL_SECS: i64 = 24 * 3600;
 
+/// Wait before trying again after a failed check (offline, rate-limited...).
+const RETRY_AFTER: Duration = Duration::from_secs(3600);
+
+/// How often the sleeping thread looks for a shutdown request.
+const SHUTDOWN_POLL: Duration = Duration::from_millis(200);
+
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 const CACHE_FILE: &str = "update-check.json";
@@ -44,8 +51,9 @@ pub struct UpdateInfo {
     pub url: String,
 }
 
-/// Checks in the background and leaves the result in `shared` (and in the
-/// log). Never blocks the caller.
+/// Checks in the background, and again once a day while the app keeps
+/// running, leaving the result in `shared` (and in the log). Never blocks the
+/// caller.
 pub fn spawn_check(config: &Config, shared: &std::sync::Arc<Shared>) {
     if !config.check_updates {
         debug!("update check disabled in config.toml");
@@ -54,24 +62,69 @@ pub fn spawn_check(config: &Config, shared: &std::sync::Arc<Shared>) {
     let shared = std::sync::Arc::clone(shared);
     let spawned = std::thread::Builder::new()
         .name("update-check".into())
-        .spawn(move || match check(cache_path().as_deref()) {
-            Ok(Some(update)) => {
-                info!(
-                    current = CURRENT,
-                    latest = %update.version,
-                    url = %update.url,
-                    "a new version of the app is available"
-                );
-                #[cfg(windows)]
-                notify_once(&update, notified_path().as_deref());
-                shared.update(|status| status.update = Some(update));
+        .spawn(move || {
+            let cache = cache_path();
+            while !shared.is_shutdown() {
+                let wait = match check(cache.as_deref()) {
+                    Ok(found) => {
+                        report(found, &shared);
+                        let checked_at = cache
+                            .as_deref()
+                            .and_then(read_cache)
+                            .map(|entry| entry.checked_at);
+                        next_check_in(checked_at, unix_now())
+                    }
+                    // Offline, GitHub down, rate-limited...: not worth bothering anyone.
+                    Err(err) => {
+                        debug!(%err, "could not check for updates");
+                        RETRY_AFTER
+                    }
+                };
+                sleep_until_shutdown(&shared, wait);
             }
-            Ok(None) => debug!(current = CURRENT, "the app is up to date"),
-            // Offline, GitHub down, rate-limited...: not worth bothering anyone.
-            Err(err) => debug!(%err, "could not check for updates"),
         });
     if let Err(err) = spawned {
         debug!(%err, "could not spawn the update-check thread");
+    }
+}
+
+/// Logs the outcome of a check and publishes a new version, if any.
+fn report(found: Option<UpdateInfo>, shared: &Shared) {
+    match found {
+        Some(update) => {
+            info!(
+                current = CURRENT,
+                latest = %update.version,
+                url = %update.url,
+                "a new version of the app is available"
+            );
+            #[cfg(windows)]
+            notify_once(&update, notified_path().as_deref());
+            shared.update(|status| status.update = Some(update));
+        }
+        None => debug!(current = CURRENT, "the app is up to date"),
+    }
+}
+
+/// How long to wait before the next check: until the cached answer expires.
+/// Without a usable timestamp (no cache, or a clock that went backwards) the
+/// full TTL, so a broken cache can never turn this into a busy loop.
+fn next_check_in(checked_at: Option<i64>, now: i64) -> Duration {
+    let left = match checked_at {
+        Some(at) if at <= now => (at + CACHE_TTL_SECS - now).clamp(0, CACHE_TTL_SECS),
+        _ => CACHE_TTL_SECS,
+    };
+    // A second of slack so the cache is certainly expired when we wake up.
+    Duration::from_secs(left.unsigned_abs() + 1)
+}
+
+/// Sleeps in small steps so closing the app doesn't wait for the full delay.
+fn sleep_until_shutdown(shared: &Shared, total: Duration) {
+    let mut left = total;
+    while left > Duration::ZERO && !shared.is_shutdown() {
+        let step = left.min(SHUTDOWN_POLL);
+        std::thread::sleep(step);
+        left -= step;
     }
 }
 
@@ -380,6 +433,32 @@ mod tests {
         assert_eq!(update.version, "999.0.0");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_next_check_is_due_when_the_cache_expires() {
+        let day = CACHE_TTL_SECS as u64;
+        // Just checked: the whole TTL (plus the slack second).
+        assert_eq!(
+            next_check_in(Some(1000), 1000),
+            Duration::from_secs(day + 1)
+        );
+        // Half a day ago: half a day left.
+        assert_eq!(
+            next_check_in(Some(1000), 1000 + CACHE_TTL_SECS / 2),
+            Duration::from_secs(day / 2 + 1)
+        );
+        // Already expired: wake up right away, never a negative wait.
+        assert_eq!(
+            next_check_in(Some(1000), 1000 + CACHE_TTL_SECS * 3),
+            Duration::from_secs(1)
+        );
+        // No cache, or a timestamp from the future: the full TTL.
+        assert_eq!(next_check_in(None, 1000), Duration::from_secs(day + 1));
+        assert_eq!(
+            next_check_in(Some(5000), 1000),
+            Duration::from_secs(day + 1)
+        );
     }
 
     #[test]
