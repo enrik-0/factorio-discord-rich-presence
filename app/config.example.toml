@@ -1,64 +1,64 @@
-# Copia este fichero a `config.toml` junto al ejecutable y rellena application_id.
+# Copy this file to `config.toml` next to the executable and fill in application_id.
 #
-# Para obtener el Application ID:
-#   1. Entra en https://discord.com/developers/applications
-#   2. "New Application" y llámala  Factorio
-#   3. Copia el "Application ID" de la pestaña General Information
-#   4. En Rich Presence > Art Assets sube UNA imagen, el logo de Factorio,
-#      con la clave  factorio
-#      (ojo: NO es el "Icono de la aplicación" de Información general)
+# To get the Application ID:
+#   1. Go to https://discord.com/developers/applications
+#   2. "New Application" and name it  Factorio
+#   3. Copy the "Application ID" from the General Information tab
+#   4. Under Rich Presence > Art Assets upload ONE image, the Factorio logo,
+#      with the key  factorio
+#      (careful: this is NOT the "App Icon" from General Information)
 
 application_id = ""
 
-# Ruta a la carpeta de datos de Factorio (la que contiene script-output,
-# saves y factorio-current.log). Vacío = detección automática, que también
-# encuentra las instalaciones portables. Si lo pones, manda sobre todo lo demás.
+# Path to the Factorio data folder (the one that contains script-output,
+# saves and factorio-current.log). Empty = automatic detection, which also
+# finds portable installs. If you set it, it overrides everything else.
 factorio_data_dir = ""
 
-# Clave del asset de Rich Presence. Se usa donde no hay dibujo propio (planetas
-# de mods...). Vacío = tarjeta sin ninguna imagen.
+# Key of the Rich Presence asset. Used where there is no dedicated picture
+# (mod planets...). Empty = a card with no image at all.
 large_image = "factorio"
 
-# Dibujo del planeta o de la plataforma espacial, y un icono pequeño de AFK o
-# multijugador. Las imágenes se cargan desde GitHub (este repositorio).
+# Picture of the planet or space platform, and a small AFK or multiplayer
+# icon. The images are loaded from GitHub (this repository).
 card_images = true
-# De dónde se sirven esas imágenes. Vacío = este repositorio en GitHub.
+# Where those images are served from. Empty = this repository on GitHub.
 images_base_url = ""
 
-# Una vez al día pregunta a GitHub si hay una versión nueva de la aplicación y
-# lo avisa en el menú de la bandeja. No envía nada sobre ti ni tu partida.
+# Once a day, asks GitHub whether there is a new version of the app and says
+# so in the tray menu. It sends nothing about you or your game.
 check_updates = true
 
 [privacy]
-# Veto de la aplicación, por encima de los ajustes del mod. La dirección del
-# servidor necesita estar activada en los dos sitios para llegar a mostrarse.
+# The app's veto, on top of the mod settings. The server address has to be
+# enabled in both places before it is shown.
 share_server_address = false
 share_save_name = true
 
 
 # ---------------------------------------------------------------------------
-# MODO AVANZADO
+# ADVANCED MODE
 #
-# Normalmente NO necesitas esto: qué campos se ven se elige en los ajustes del
-# mod, dentro del juego, y la aplicación los reparte en huecos fijos.
+# You normally do NOT need this: which fields are shown is chosen in the mod
+# settings, inside the game, and the app places them in fixed slots.
 #
-# Si descomentas [templates], mandan las plantillas y se ignoran las casillas
-# del mod. No pueden ser autoridad las dos a la vez: si las casillas eligieran
-# los campos y la plantilla el sitio, activar una casilla que la plantilla no
-# menciona no haría nada.
+# If you uncomment [templates], the templates rule and the mod's checkboxes
+# are ignored. They can't both be in charge: if the checkboxes chose the
+# fields and the template chose the place, enabling a checkbox that the
+# template doesn't mention would do nothing.
 #
 # Variables: {save} {planet} {surface} {research} {research_pct} {tech_done}
 #            {tech_total} {evolution} {rockets} {mod_count} {players_online}
 #            {mode} {overhaul} {version} {player} {server} {spm}
 #
-# Los bloques separados por " · " se eliminan enteros si les falta algún dato.
+# Blocks separated by " · " are dropped whole if any of their data is missing.
 # ---------------------------------------------------------------------------
 
 # [templates]
 # details    = "{planet} · {save}"
 # state      = "Researching {research} ({research_pct}%)"
 # large_text = "{planet} · {tech_done}/{tech_total} technologies · {mode}"
-# # Botón «Get the mod» bajo la tarjeta (en este modo se ignora la casilla del mod).
+# # "Get the mod" button under the card (in this mode the mod's checkbox is ignored).
 # get_mod_button = true
 #
 # [templates.fallback]
