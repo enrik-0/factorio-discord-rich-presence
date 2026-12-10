@@ -72,7 +72,7 @@ pub fn spawn_check(config: &Config, shared: &std::sync::Arc<Shared>) {
                             .as_deref()
                             .and_then(read_cache)
                             .map(|entry| entry.checked_at);
-                        next_check_in(checked_at, unix_now())
+                        wait_after_success(checked_at, unix_now())
                     }
                     // Offline, GitHub down, rate-limited...: not worth bothering anyone.
                     Err(err) => {
@@ -116,6 +116,14 @@ fn next_check_in(checked_at: Option<i64>, now: i64) -> Duration {
     };
     // A second of slack so the cache is certainly expired when we wake up.
     Duration::from_secs(left.unsigned_abs() + 1)
+}
+
+/// Wait after a successful check. Never shorter than `RETRY_AFTER`: if the
+/// cache can't be written (read-only file, full disk, antivirus lock) the old
+/// expired timestamp stays on disk, and without this floor the thread would
+/// hit GitHub about once a second.
+fn wait_after_success(checked_at: Option<i64>, now: i64) -> Duration {
+    next_check_in(checked_at, now).max(RETRY_AFTER)
 }
 
 /// Sleeps in small steps so closing the app doesn't wait for the full delay.
@@ -458,6 +466,18 @@ mod tests {
         assert_eq!(
             next_check_in(Some(5000), 1000),
             Duration::from_secs(day + 1)
+        );
+    }
+
+    #[test]
+    fn a_stale_cache_never_causes_a_busy_loop() {
+        // The cache couldn't be rewritten: its timestamp is long expired.
+        let wait = wait_after_success(Some(1000), 1000 + CACHE_TTL_SECS * 3);
+        assert!(wait >= RETRY_AFTER);
+        // A healthy cache still gives the longer, normal wait.
+        assert_eq!(
+            wait_after_success(Some(1000), 1000),
+            Duration::from_secs(CACHE_TTL_SECS as u64 + 1)
         );
     }
 
